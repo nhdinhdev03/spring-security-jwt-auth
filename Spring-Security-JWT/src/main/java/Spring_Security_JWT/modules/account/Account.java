@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 
 import Spring_Security_JWT.auth.models.Gender;
 import Spring_Security_JWT.auth.models.SecurityRole;
@@ -23,36 +22,44 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
-@Data
+@Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"password", "accountRoles", "verifications", "roles"})
 @Entity
 @Table(name = "Accounts")
 public class Account {
 
     @Id
-    @Column(length = 100, columnDefinition = "NVARCHAR(100)")
+    @Column(length = 100)
     private String id;
 
-    @Column(unique = true, length = 15)
+    @Column(unique = true, nullable = true, length = 15)
     private String phone;
 
-    @Column(length = 100)
+    @Column(nullable = true, length = 100)
     private String fullname;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(length = 500)
     private String address;
 
     @Column(nullable = false, unique = true, length = 350)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false, length = 255)
     private String password;
 
@@ -63,20 +70,20 @@ public class Account {
     @Column(length = 10)
     private Gender gender;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(length = 1000)
     private String image;
 
-    @Column(nullable = false, columnDefinition = "INT DEFAULT 1")
+    @Column(nullable = false)
     private Integer status = 1;
 
     @Temporal(TemporalType.TIMESTAMP)
-    @Column(name = "created_date", nullable = false, columnDefinition = "DATETIME DEFAULT GETDATE()")
+    @Column(name = "created_date", nullable = false)
     private Date createdDate = new Date();
 
-    @Column(nullable = false, columnDefinition = "BIT DEFAULT 0")
+    @Column(nullable = false)
     private Boolean verified = false;
 
-    @Column(nullable = false, columnDefinition = "INT DEFAULT 0")
+    @Column(nullable = false)
     private int points = 0;
 
     @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -87,8 +94,9 @@ public class Account {
     @JsonIgnore
     private List<Verifications> verifications;
 
-    @ManyToMany(fetch = FetchType.LAZY)
+    @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "Accounts_Roles", joinColumns = @JoinColumn(name = "account_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
+    @JsonIgnore
     private Set<SecurityRole> roles = new HashSet<>();
 
     public Account(String id, String phone, String fullname, String email, String password) {
@@ -97,7 +105,18 @@ public class Account {
         this.fullname = fullname;
         this.email = email;
         this.password = password;
-
     }
 
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdDate == null) {
+            this.createdDate = new Date();
+        }
+        if (this.status == null) {
+            this.status = 1;
+        }
+        if (this.verified == null) {
+            this.verified = false;
+        }
+    }
 }

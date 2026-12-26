@@ -1,7 +1,5 @@
 package Spring_Security_JWT.auth.OTP.util;
 
-
-
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import Spring_Security_JWT.modules.account.Account;
@@ -9,14 +7,19 @@ import Spring_Security_JWT.modules.account.Account;
 public class AccountValidationUtil {
 
     public static void validateAccount(Account account, String password, PasswordEncoder encoder) {
-        if (!account.getVerified()) { // ✅ Sử dụng getter đúng kiểu
-            throw new AccountNotVerifiedException("Tài khoản chưa được xác thực. Vui lòng xác thực email của bạn!");
+        validateAccount(account, password, encoder, true);
+    }
+
+    public static void validateAccount(Account account, String password, PasswordEncoder encoder,
+            boolean requireVerification) {
+        if (account.getStatus() != null && account.getStatus() == 0) {
+            throw new AccountLockedException("Account is locked. Please contact an administrator.");
         }
-        if (account.getStatus() == 0) {
-            throw new AccountLockedException("Tài khoản của bạn bị khóa, vui lòng liên hệ quản trị viên!");
+        if (requireVerification && !Boolean.TRUE.equals(account.getVerified())) {
+            throw new AccountNotVerifiedException("Account is not verified. Please verify your email.");
         }
-        if (!encoder.matches(password, account.getPassword())) {
-            throw new InvalidCredentialsException("Sai mật khẩu, vui lòng kiểm tra lại!");
+        if (password == null || !encoder.matches(password, account.getPassword())) {
+            throw new InvalidCredentialsException("Invalid credentials.");
         }
     }
 }

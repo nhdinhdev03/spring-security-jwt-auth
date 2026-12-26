@@ -9,12 +9,11 @@ import org.springframework.stereotype.Repository;
 import Spring_Security_JWT.auth.models.RefreshToken;
 import Spring_Security_JWT.modules.account.Account;
 
-
-// reset
-
 @Repository
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
     Optional<RefreshToken> findByToken(String token);
+
+    Optional<RefreshToken> findByAccount(Account account);
 
     @Modifying
     int deleteByAccount(Account account);

@@ -9,8 +9,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface VerificationsDAO extends JpaRepository<Verifications, Long> {
 
-    List<Verifications> findByAccountId(String id);
+    List<Verifications> findByAccountId(String accountId);
 
-    Optional<Verifications> findByCode(String code);
+    Optional<Verifications> findTopByAccountEmailAndCodeOrderByCreatedAtDesc(String email, String code);
+
+    Optional<Verifications> findTopByAccountIdAndCodeOrderByCreatedAtDesc(String accountId, String code);
 
 }

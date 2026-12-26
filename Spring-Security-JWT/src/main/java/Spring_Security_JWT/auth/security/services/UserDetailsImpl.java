@@ -1,6 +1,5 @@
 package Spring_Security_JWT.auth.security.services;
 
-
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
@@ -15,30 +14,32 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import Spring_Security_JWT.auth.models.Gender;
 import Spring_Security_JWT.modules.account.Account;
-import lombok.Data;
+import lombok.Getter;
 
-@Data
+@Getter
 public class UserDetailsImpl implements UserDetails {
     private static final long serialVersionUID = 1L;
-    private String id;
-    private String phone;
-    private String fullname;
-    private String image;
-    private String email;
-    private String address;
+    private final String id;
+    private final String phone;
+    private final String fullname;
+    private final String image;
+    private final String email;
+    private final String address;
 
     @JsonIgnore
-    private String password;
+    private final String password;
 
-    private Date birthday;
-    private Gender gender; // ✅ Dùng Gender ENUM thay vì Boolean
-    private Date createdDate;
-
-    private Collection<? extends GrantedAuthority> authorities;
+    private final Date birthday;
+    private final Gender gender;
+    private final Date createdDate;
+    private final boolean verified;
+    private final boolean accountNonLocked;
+    private final boolean enabled;
+    private final Collection<? extends GrantedAuthority> authorities;
 
     public UserDetailsImpl(String id, String phone, String fullname, String image, String email, String address,
-            String password, Date birthday, Gender gender, Date createdDate,
-            Collection<? extends GrantedAuthority> authorities) { // ✅ Sửa Boolean gender thành Gender
+            String password, Date birthday, Gender gender, Date createdDate, boolean verified,
+            boolean accountNonLocked, boolean enabled, Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.phone = phone;
         this.fullname = fullname;
@@ -47,15 +48,29 @@ public class UserDetailsImpl implements UserDetails {
         this.address = address;
         this.password = password;
         this.birthday = birthday;
-        this.gender = gender; // ✅ Đúng kiểu dữ liệu
+        this.gender = gender;
         this.createdDate = createdDate;
+        this.verified = verified;
+        this.accountNonLocked = accountNonLocked;
+        this.enabled = enabled;
         this.authorities = authorities;
     }
 
     public static UserDetailsImpl build(Account account) {
+        return build(account, true);
+    }
+
+    public static UserDetailsImpl build(Account account, boolean requireVerification) {
         List<GrantedAuthority> authorities = account.getRoles().stream()
-                .map(role -> new SimpleGrantedAuthority(role.getName().name()))
+                .map(role -> {
+                    String name = role.getName().name();
+                    return new SimpleGrantedAuthority(name.startsWith("ROLE_") ? name : "ROLE_" + name);
+                })
                 .collect(Collectors.toList());
+
+        boolean isVerified = Boolean.TRUE.equals(account.getVerified());
+        boolean nonLocked = account.getStatus() == null || account.getStatus() != 0;
+        boolean isEnabled = !requireVerification || isVerified;
 
         return new UserDetailsImpl(
                 account.getId(),
@@ -66,8 +81,11 @@ public class UserDetailsImpl implements UserDetails {
                 account.getAddress(),
                 account.getPassword(),
                 account.getBirthday(),
-                account.getGender(), // ✅ Không còn lỗi kiểu dữ liệu
+                account.getGender(),
                 account.getCreatedDate(),
+                isVerified,
+                nonLocked,
+                isEnabled,
                 authorities);
     }
 
@@ -83,7 +101,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return accountNonLocked;
     }
 
     @Override
@@ -93,7 +111,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return enabled;
     }
 
     @Override
@@ -108,10 +126,12 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o)
+        if (this == o) {
             return true;
-        if (o == null || getClass() != o.getClass())
+        }
+        if (o == null || getClass() != o.getClass()) {
             return false;
+        }
         UserDetailsImpl user = (UserDetailsImpl) o;
         return Objects.equals(id, user.id);
     }
