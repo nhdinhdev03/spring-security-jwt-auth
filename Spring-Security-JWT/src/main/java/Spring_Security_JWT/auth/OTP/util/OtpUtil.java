@@ -1,19 +1,16 @@
 package Spring_Security_JWT.auth.OTP.util;
 
-import java.util.Random;
+import java.security.SecureRandom;
+
 import org.springframework.stereotype.Component;
 
 @Component
 public class OtpUtil {
 
-  public String generateOtp() {
-    Random random = new Random();
-    int randomNumber = random.nextInt(999999);
-    String output = Integer.toString(randomNumber);
+    private final SecureRandom random = new SecureRandom();
 
-    while (output.length() < 6) {
-      output = "0" + output;
+    public String generateOtp() {
+        int code = 100000 + random.nextInt(900000);
+        return Integer.toString(code);
     }
-    return output;
-  }
 }

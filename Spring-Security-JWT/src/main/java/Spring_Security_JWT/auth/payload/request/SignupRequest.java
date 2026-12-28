@@ -15,15 +15,15 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SignupRequest {
     @NotBlank
+    @Size(max = 100)
     private String id;
 
     @NotBlank
-    @Size(max = 50)
+    @Size(max = 350)
     @Email
     private String email;
 
-    @NotBlank
-    @Size(max = 50)
+    @Size(max = 100)
     private String fullname;
 
     private Set<String> role;
@@ -32,12 +32,8 @@ public class SignupRequest {
     @Size(min = 8, max = 40)
     private String password;
 
-    private Gender gender; 
+    private Gender gender;
 
-    @NotBlank
-    @Size(min = 10, max = 15)
+    @Size(max = 15)
     private String phone;
-
-
-    
 }

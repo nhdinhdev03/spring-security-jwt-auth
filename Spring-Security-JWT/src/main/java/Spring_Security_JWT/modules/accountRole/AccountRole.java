@@ -1,6 +1,6 @@
 package Spring_Security_JWT.modules.accountRole;
 
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import Spring_Security_JWT.auth.models.SecurityRole;
 import Spring_Security_JWT.modules.account.Account;
@@ -11,28 +11,35 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
-@Data
+@Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"account", "role"})
 @Entity
 @Table(name = "Accounts_Roles")
 public class AccountRole {
 
     @EmbeddedId
-    private AccountRolePK id; // Sử dụng khóa chính tổng hợp
+    private AccountRolePK id;
 
+    @JsonIgnore
     @ManyToOne
-    @MapsId("accountId") // Ánh xạ với account_id trong AccountRolePK
+    @MapsId("accountId")
     @JoinColumn(name = "account_id")
     private Account account;
 
+    @JsonIgnore
     @ManyToOne
-    @MapsId("roleId") // Ánh xạ với role_id trong AccountRolePK
+    @MapsId("roleId")
     @JoinColumn(name = "role_id")
     private SecurityRole role;
-
 
 }

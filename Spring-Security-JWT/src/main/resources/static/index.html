@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Test Studio — OpenAPI &amp; JWT Live Console</title>
+  <meta name="description" content="Giao diện kiểm thử API trực quan tự động đọc OpenAPI, hiển thị kết quả thực tế, giải mã JWT và sinh câu lệnh curl có thể tái sử dụng cho mọi dự án." />
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-soft: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #0f62fe;
+      --accent-hover: #0353e9;
+      --accent-soft: #edf4ff;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --err: #b91c1c;
+      --err-bg: #fee2e2;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --radius: 10px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 20px 40px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .wrap > *,
+    .workspace-grid > *,
+    .results-grid > * {
+      min-width: 0;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-chip {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+    }
+
+    .status-chip.online {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border-color: #bbf7d0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px 18px;
+      min-width: 0;
+    }
+
+    .panel-title {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .config-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    select,
+    textarea {
+      width: 100%;
+      font-family: var(--sans);
+      font-size: 0.875rem;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 11px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    textarea,
+    .mono-input {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.14);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button,
+    a.btn-link {
+      font-family: var(--sans);
+      font-size: 0.83rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    button:hover,
+    a.btn-link:hover {
+      background: var(--surface-muted);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.sm {
+      padding: 5px 9px;
+      font-size: 0.77rem;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .captured-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    .token-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-family: var(--mono);
+      font-size: 0.77rem;
+      color: var(--ink);
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .endpoint-list {
+      max-height: 460px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .tag-group-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      margin: 4px 0;
+    }
+
+    .endpoint-btn {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      gap: 8px;
+    }
+
+    .endpoint-btn:hover {
+      background: var(--surface-muted);
+    }
+
+    .endpoint-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .endpoint-path {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .method-badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      min-width: 52px;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .m-GET { background: #e0f2fe; color: #0369a1; }
+    .m-POST { background: #dcfce7; color: #15803d; }
+    .m-PUT { background: #fef3c7; color: #b45309; }
+    .m-DELETE { background: #fee2e2; color: #b91c1c; }
+    .m-PATCH { background: #f3e8ff; color: #6b21a8; }
+
+    .request-line {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .path-params {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .http-badge {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+    }
+
+    .http-badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .http-badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .http-badge.err { background: var(--err-bg); color: var(--err); }
+
+    pre.code-box {
+      margin: 0;
+      padding: 12px 14px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      overflow: auto;
+      max-height: 360px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+
+    .kv-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .kv-box .k {
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kv-box .v {
+      margin-top: 2px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .history-item:hover {
+      background: var(--surface-muted);
+    }
+
+    .guide-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 0.83rem;
+      color: var(--ink-muted);
+      display: grid;
+      gap: 6px;
+    }
+
+    .guide-list code {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: var(--surface-muted);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .muted-note {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      margin: 4px 0 0;
+    }
+
+    @media (max-width: 960px) {
+      .config-bar { grid-template-columns: minmax(0, 1fr); }
+      .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+      .results-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 12px 12px 28px; }
+      .panel { padding: 14px; }
+      .request-line { grid-template-columns: 96px minmax(0, 1fr); }
+      #btn-send { grid-column: 1 / -1; width: 100%; }
+      .captured-bar .token-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="app-heading">API Test Studio</h1>
+        <p id="app-subtitle">Tự động đọc OpenAPI — Test API trực tiếp, hiển thị dữ liệu thực tế &amp; sinh câu lệnh kiểm thử</p>
+      </div>
+      <div class="topbar-actions">
+        <span id="spec-status" class="status-chip">Đang tải OpenAPI...</span>
+        <button id="btn-run-e2e" type="button" title="Chạy tự động luồng Auth thực tế qua HTTP">Chạy luồng Auth mẫu</button>
+        <a id="link-swagger" class="btn-link" href="/swagger-ui/index.html" target="_blank" rel="noopener">Mở Swagger UI</a>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="Cấu hình kết nối và JWT">
+      <div class="config-bar">
+        <div class="field">
+          <label for="base-url">Base URL (áp dụng cho mọi dự án)</label>
+          <input id="base-url" class="mono-input" type="url" placeholder="http://localhost:8081" />
+        </div>
+        <div class="field">
+          <label for="jwt-token">
+            <span>Bearer JWT Token</span>
+            <span id="jwt-expiry-hint" class="muted-note">Tự động lưu sau khi đăng nhập</span>
+          </label>
+          <input id="jwt-token" class="mono-input" type="text" placeholder="Dán token hoặc đăng nhập để tự điền..." />
+        </div>
+        <div class="btn-row">
+          <button id="btn-load-spec" type="button">Tải lại OpenAPI</button>
+          <button id="btn-fetch-me" type="button">Kiểm tra /users/me</button>
+          <button id="btn-clear-token" type="button">Xóa Token</button>
+        </div>
+      </div>
+
+      <div class="captured-bar">
+        <span>Giá trị thực tế vừa bắt được:</span>
+        <span class="token-pill">OTP: <strong id="captured-otp">(chưa có)</strong></span>
+        <span class="token-pill">Refresh Token: <strong id="captured-refresh">(chưa có)</strong></span>
+        <button id="btn-use-otp" class="sm" type="button">Điền OTP vào Verify</button>
+        <button id="btn-use-refresh" class="sm" type="button">Điền Refresh Token</button>
+      </div>
+    </section>
+
+    <main class="workspace-grid">
+      <aside class="panel" aria-label="Danh sách API">
+        <div class="panel-title">
+          <span>Danh sách Endpoint</span>
+          <span id="endpoint-count" class="muted-note">0 API</span>
+        </div>
+        <div class="field" style="margin-bottom: 10px;">
+          <input id="endpoint-filter" type="text" placeholder="Lọc endpoint (vd: signup, users)..." />
+        </div>
+        <div id="endpoint-list" class="endpoint-list"></div>
+      </aside>
+
+      <section class="panel" aria-label="Trình gửi Request">
+        <div class="panel-title">
+          <span id="selected-summary">Chọn endpoint bên trái hoặc nhập đường dẫn bất kỳ</span>
+          <button id="btn-format-json" class="sm" type="button">Format JSON</button>
+        </div>
+
+        <div class="request-line">
+          <select id="req-method" aria-label="HTTP Method">
+            <option>GET</option>
+            <option>POST</option>
+            <option>PUT</option>
+            <option>DELETE</option>
+            <option>PATCH</option>
+          </select>
+          <input id="req-path" class="mono-input" type="text" value="/api/auth/signup" aria-label="Endpoint Path" />
+          <button id="btn-send" class="primary" type="button">Gửi Request</button>
+        </div>
+
+        <div id="path-params" class="path-params"></div>
+
+        <div class="meta-row">
+          <label class="checkbox-label">
+            <input id="include-auth" type="checkbox" checked />
+            Gửi kèm header <code>Authorization: Bearer &lt;token&gt;</code>
+          </label>
+          <span id="endpoint-security-note" class="muted-note">Endpoint công khai hoặc tự động nhận diện từ OpenAPI</span>
+        </div>
+
+        <div class="field">
+          <label for="req-body">Request Body (JSON)</label>
+          <textarea id="req-body" rows="9" spellcheck="false">{
+  "id": "uiuser1",
+  "email": "uiuser1@example.com",
+  "password": "Password@123"
+}</textarea>
+        </div>
+      </section>
+    </main>
+
+    <section class="results-grid" aria-label="Kết quả thực tế và hướng dẫn câu lệnh">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Kết quả thực tế từ Server</span>
+          <div class="btn-row">
+            <span id="res-status" class="http-badge">Chưa gửi</span>
+            <span id="res-time" class="muted-note">—</span>
+          </div>
+        </div>
+
+        <div class="info-grid">
+          <div class="kv-box">
+            <div class="k">Request thực thi</div>
+            <div id="res-url" class="v">—</div>
+          </div>
+          <div class="kv-box">
+            <div class="k">Chủ thể JWT (sub)</div>
+            <div id="jwt-sub" class="v">—</div>
+          </div>
+          <div class="kv-box">
+            <div class="k">Hết hạn JWT</div>
+            <div id="jwt-exp" class="v">—</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="res-body">Response Body thực tế</label>
+          <pre id="res-body" class="code-box">// Nhấn "Gửi Request" hoặc "Chạy luồng Auth mẫu" để xem phản hồi thực tế từ server.</pre>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <div class="panel-title" style="margin-bottom: 8px;">
+            <span>Lịch sử gọi API thực tế</span>
+            <button id="btn-clear-history" class="sm" type="button">Xóa lịch sử</button>
+          </div>
+          <div id="history-list" class="history-list">
+            <div class="muted-note">Chưa có request nào được gửi.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Câu lệnh Test thực tế (CLI / curl)</span>
+          <button id="btn-copy-curl" class="sm" type="button">Copy curl</button>
+        </div>
+        <pre id="curl-preview" class="code-box"></pre>
+
+        <div style="margin-top: 14px;">
+          <div class="panel-title" style="margin-bottom: 6px;">
+            <span>Hướng dẫn kiểm thử nhanh cho mọi dự án</span>
+          </div>
+          <ol class="guide-list">
+            <li>Đổi <code>Base URL</code> và nhấn <strong>Tải lại OpenAPI</strong> để dùng ngay cho bất kỳ backend Spring Boot nào có <code>/v3/api-docs</code>.</li>
+            <li>Chạy luồng chuẩn: <code>POST /api/auth/signup</code> → <code>POST /api/auth/verify-account</code> (OTP tự bắt ở trên trong profile <code>dev</code>) → <code>POST /api/auth/signin</code> (tự lưu JWT &amp; Refresh Token).</li>
+            <li>Gọi <code>GET /users/me</code> để xác minh dữ liệu user thực tế (không trả <code>password</code>), thử <code>GET /api/accounts/get/all</code> bằng user thường để kiểm tra chặn quyền <code>403</code>.</li>
+            <li>Thử <code>PUT /api/auth/change-password</code> (<code>200</code>), <code>POST /api/auth/refreshtoken</code> (<code>200</code>), rồi <code>POST /api/auth/logout</code> và gọi lại <code>GET /users/me</code> để xác nhận token bị thu hồi (<code>401</code>).</li>
+            <li>Kiểm thử tự động toàn bộ luồng qua CLI: <code>cd Spring-Security-JWT &amp;&amp; mvn test</code>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        spec: null,
+        operations: [],
+        activeOp: null,
+        lastOtp: "",
+        lastRefreshToken: "",
+        lastEmail: "",
+        lastUserId: "",
+        history: []
+      };
+
+      const baseUrlInput = $("base-url");
+      const jwtInput = $("jwt-token");
+      const methodSelect = $("req-method");
+      const pathInput = $("req-path");
+      const bodyInput = $("req-body");
+      const includeAuth = $("include-auth");
+      const filterInput = $("endpoint-filter");
+
+      baseUrlInput.value = window.location.origin;
+
+      function getBaseUrl() {
+        return (baseUrlInput.value || window.location.origin).replace(/\/+$/, "");
+      }
+
+      function resolveRef(schema, depth = 0) {
+        if (!schema || depth > 5) return {};
+        if (schema.$ref && state.spec?.components?.schemas) {
+          const name = schema.$ref.split("/").pop();
+          return resolveRef(state.spec.components.schemas[name], depth + 1);
+        }
+        return schema;
+      }
+
+      function sampleFromSchema(rawSchema, depth = 0) {
+        if (!rawSchema || depth > 4) return {};
+        const schema = resolveRef(rawSchema, depth);
+        if (schema.example !== undefined) return schema.example;
+        if (schema.type === "array") return [sampleFromSchema(schema.items, depth + 1)];
+        if (schema.type === "integer" || schema.type === "number") return 0;
+        if (schema.type === "boolean") return true;
+        if (schema.enum?.length) return schema.enum[0];
+        if (schema.type === "string") {
+          if (schema.format === "email") return "user@example.com";
+          if (schema.format === "date") return "2000-01-01";
+          if (schema.format === "date-time") return new Date().toISOString();
+          return "string";
+        }
+        if (schema.properties) {
+          const out = {};
+          for (const [k, prop] of Object.entries(schema.properties)) {
+            if (k === "role") continue;
+            if (k === "email") out[k] = state.lastEmail || "user@example.com";
+            else if (k === "id") out[k] = state.lastUserId || "user1";
+            else if (k === "password" || k === "oldPassword") out[k] = "Password@123";
+            else if (k === "newPassword" || k === "confirmNewPassword") out[k] = "NewPassword@123";
+            else if (k === "otp" || k === "code") out[k] = state.lastOtp || "123456";
+            else if (k === "refreshToken") out[k] = state.lastRefreshToken || "refresh-token";
+            else out[k] = sampleFromSchema(prop, depth + 1);
+          }
+          return out;
+        }
+        return {};
+      }
+
+      function buildPresetBody(path, method) {
+        const key = `${method} ${path}`;
+        const uid = state.lastUserId || "demo1";
+        const mail = state.lastEmail || `${uid}@example.com`;
+        const presets = {
+          "POST /api/auth/signup": { id: uid, email: mail, password: "Password@123" },
+          "POST /api/auth/verify-account": { id: uid, otp: state.lastOtp || "000000" },
+          "POST /api/auth/signin": { id: uid, password: "Password@123" },
+          "PUT /api/auth/change-password": {
+            id: uid,
+            oldPassword: "Password@123",
+            newPassword: "NewPassword@123",
+            confirmNewPassword: "NewPassword@123"
+          },
+          "POST /api/auth/refreshtoken": { refreshToken: state.lastRefreshToken || "" },
+          "PUT /api/auth/regenerate-otp": { email: mail },
+          "PUT /api/auth/forgot-password": { email: mail },
+          "PUT /api/auth/reset-password": {
+            email: mail,
+            code: state.lastOtp || "000000",
+            newPassword: "ResetPassword@123"
+          }
+        };
+        return presets[key] || null;
+      }
+
+      function decodeJwt(token) {
+        const subEl = $("jwt-sub");
+        const expEl = $("jwt-exp");
+        const hintEl = $("jwt-expiry-hint");
+        if (!token || token.split(".").length !== 3) {
+          subEl.textContent = "—";
+          expEl.textContent = "—";
+          hintEl.textContent = "Chưa có JWT hợp lệ";
+          return;
+        }
+        try {
+          const b64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+          const payload = JSON.parse(atob(b64));
+          subEl.textContent = payload.sub || "—";
+          if (payload.exp) {
+            const expDate = new Date(payload.exp * 1000);
+            const mins = Math.round((expDate.getTime() - Date.now()) / 60000);
+            expEl.textContent = `${expDate.toLocaleTimeString()} (${mins >= 0 ? `còn ${mins}p` : "đã hết hạn"})`;
+            hintEl.textContent = `User: ${payload.sub || "?"}`;
+          } else {
+            expEl.textContent = "Không có exp";
+          }
+        } catch {
+          subEl.textContent = "Token lỗi";
+          expEl.textContent = "—";
+        }
+      }
+
+      function resolvedPath() {
+        let p = pathInput.value.trim() || "/";
+        if (!p.startsWith("/")) p = "/" + p;
+        document.querySelectorAll("[data-path-param]").forEach((input) => {
+          const name = input.getAttribute("data-path-param");
+          const val = encodeURIComponent(input.value.trim() || `{${name}}`);
+          p = p.replace(`{${name}}`, val);
+        });
+        return p;
+      }
+
+      function updateCurl() {
+        const method = methodSelect.value;
+        const url = `${getBaseUrl()}${resolvedPath()}`;
+        const token = jwtInput.value.trim();
+        const parts = [`curl -i -X ${method} '${url}'`];
+        if (includeAuth.checked && token) {
+          parts.push(`  -H 'Authorization: Bearer ${token}'`);
+        }
+        const rawBody = bodyInput.value.trim();
+        if (method !== "GET" && method !== "DELETE" && rawBody) {
+          parts.push(`  -H 'Content-Type: application/json'`);
+          const singleLine = rawBody.replace(/\s+/g, " ").replace(/'/g, "'\\''");
+          parts.push(`  -d '${singleLine}'`);
+        }
+        $("curl-preview").textContent = parts.join(" \\\n");
+      }
+
+      function renderPathParams(path) {
+        const box = $("path-params");
+        box.innerHTML = "";
+        const matches = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
+        for (const name of matches) {
+          const wrap = document.createElement("div");
+          wrap.className = "field";
+          const lbl = document.createElement("label");
+          lbl.textContent = `Path param: {${name}}`;
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "mono-input";
+          inp.setAttribute("data-path-param", name);
+          inp.placeholder = name === "email" ? (state.lastEmail || "user@example.com") : name;
+          if (name === "email" && state.lastEmail) inp.value = state.lastEmail;
+          inp.addEventListener("input", updateCurl);
+          wrap.append(lbl, inp);
+          box.appendChild(wrap);
+        }
+      }
+
+      function selectOperation(op) {
+        state.activeOp = op;
+        methodSelect.value = op.method;
+        pathInput.value = op.path;
+        $("selected-summary").textContent = `${op.method} ${op.path}${op.summary ? " — " + op.summary : ""}`;
+        const isSecured = Array.isArray(op.security) ? op.security.length > 0 : !op.path.startsWith("/api/auth/sign");
+        includeAuth.checked = isSecured && !["/api/auth/signin", "/api/auth/signup", "/api/auth/verify-account", "/api/auth/regenerate-otp", "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refreshtoken"].includes(op.path);
+        $("endpoint-security-note").textContent = includeAuth.checked
+          ? "Endpoint yêu cầu xác thực — sẽ đính kèm Bearer JWT nếu có"
+          : "Endpoint công khai (không cần JWT)";
+
+        renderPathParams(op.path);
+
+        if (op.method === "GET" || op.method === "DELETE") {
+          bodyInput.value = "";
+        } else {
+          const preset = buildPresetBody(op.path, op.method);
+          if (preset) {
+            bodyInput.value = JSON.stringify(preset, null, 2);
+          } else {
+            const jsonSchema = op.requestBody?.content?.["application/json"]?.schema;
+            bodyInput.value = jsonSchema ? JSON.stringify(sampleFromSchema(jsonSchema), null, 2) : "{}";
+          }
+        }
+
+        renderEndpointList();
+        updateCurl();
+      }
+
+      function renderEndpointList() {
+        const listEl = $("endpoint-list");
+        const q = filterInput.value.trim().toLowerCase();
+        listEl.innerHTML = "";
+        const filtered = state.operations.filter((op) =>
+          !q || op.path.toLowerCase().includes(q) || op.method.toLowerCase().includes(q) || op.tag.toLowerCase().includes(q)
+        );
+        $("endpoint-count").textContent = `${filtered.length} API`;
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="muted-note">Không tìm thấy endpoint phù hợp. Bạn vẫn có thể nhập trực tiếp đường dẫn bên phải.</div>`;
+          return;
+        }
+
+        const groups = new Map();
+        for (const op of filtered) {
+          if (!groups.has(op.tag)) groups.set(op.tag, []);
+          groups.get(op.tag).push(op);
+        }
+
+        for (const [tag, ops] of groups.entries()) {
+          const title = document.createElement("div");
+          title.className = "tag-group-title";
+          title.textContent = tag;
+          listEl.appendChild(title);
+
+          for (const op of ops) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            const isActive = state.activeOp && state.activeOp.method === op.method && state.activeOp.path === op.path;
+            btn.className = `endpoint-btn${isActive ? " active" : ""}`;
+            btn.innerHTML = `<span class="method-badge m-${op.method}">${op.method}</span><span class="endpoint-path">${op.path}</span>`;
+            btn.addEventListener("click", () => selectOperation(op));
+            listEl.appendChild(btn);
+          }
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      async function loadOpenApi() {
+        const statusEl = $("spec-status");
+        statusEl.textContent = "Đang tải OpenAPI...";
+        statusEl.className = "status-chip";
+        const base = getBaseUrl();
+        $("link-swagger").href = `${base}/swagger-ui/index.html`;
+        try {
+          const res = await fetch(`${base}/v3/api-docs`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const spec = await res.json();
+          state.spec = spec;
+          const ops = [];
+          for (const [path, methods] of Object.entries(spec.paths || {})) {
+            for (const [method, info] of Object.entries(methods)) {
+              if (!["get", "post", "put", "delete", "patch"].includes(method)) continue;
+              ops.push({
+                method: method.toUpperCase(),
+                path,
+                tag: info.tags?.[0] || "default",
+                summary: info.summary || "",
+                requestBody: info.requestBody,
+                security: info.security ?? spec.security
+              });
+            }
+          }
+          state.operations = ops;
+          $("app-heading").textContent = `${spec.info?.title || "API Test Studio"}`;
+          $("btn-run-e2e").style.display = ops.some((o) => o.path === "/api/auth/signup") ? "inline-flex" : "none";
+          statusEl.textContent = `OpenAPI OK · ${ops.length} endpoints`;
+          statusEl.className = "status-chip online";
+          renderEndpointList();
+          if (!state.activeOp && ops.length) {
+            const signup = ops.find((o) => o.path === "/api/auth/signup" && o.method === "POST") || ops[0];
+            selectOperation(signup);
+          }
+        } catch (err) {
+          statusEl.textContent = `Chưa đọc được /v3/api-docs (${err.message})`;
+          statusEl.className = "status-chip";
+        }
+      }
+
+      function captureFromResponse(path, rawBody, parsed) {
+        if (!parsed || typeof parsed !== "object") return;
+        if (parsed.otp) {
+          state.lastOtp = parsed.otp;
+          $("captured-otp").textContent = parsed.otp;
+        }
+        const jwt = parsed.token || parsed.accessToken;
+        if (jwt) {
+          jwtInput.value = jwt;
+          decodeJwt(jwt);
+          updateCurl();
+        }
+        if (parsed.refreshToken) {
+          state.lastRefreshToken = parsed.refreshToken;
+          $("captured-refresh").textContent = parsed.refreshToken;
+        }
+        if (path === "/api/auth/signup" && rawBody) {
+          try {
+            const req = JSON.parse(rawBody);
+            if (req.id) state.lastUserId = req.id;
+            if (req.email) state.lastEmail = req.email;
+          } catch {}
+        }
+      }
+
+      function renderHistory() {
+        const box = $("history-list");
+        if (!state.history.length) {
+          box.innerHTML = `<div class="muted-note">Chưa có request nào được gửi.</div>`;
+          return;
+        }
+        box.innerHTML = "";
+        for (const item of state.history) {
+          const row = document.createElement("div");
+          row.className = "history-item";
+          const cls = item.status >= 200 && item.status < 300 ? "ok" : item.status >= 500 || item.status === 0 ? "err" : "warn";
+          row.innerHTML = `
+            <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="method-badge m-${escapeHtml(item.method)}">${escapeHtml(item.method)}</span>
+              <span class="endpoint-path">${escapeHtml(item.path)}</span>
+            </span>
+            <span style="display:flex;align-items:center;gap:8px;">
+              <span class="http-badge ${cls}">${item.status || "ERR"}</span>
+              <span class="muted-note">${item.ms} ms</span>
+            </span>`;
+          row.addEventListener("click", () => {
+            showResult(item);
+            if (item.curl) $("curl-preview").textContent = item.curl;
+          });
+          box.appendChild(row);
+        }
+      }
+
+      function showResult(item) {
+        const badge = $("res-status");
+        badge.textContent = item.status ? `HTTP ${item.status} ${item.statusText || ""}`.trim() : "Lỗi kết nối";
+        badge.className = `http-badge ${item.status >= 200 && item.status < 300 ? "ok" : item.status >= 500 || !item.status ? "err" : "warn"}`;
+        $("res-time").textContent = `${item.ms} ms · ${item.at}`;
+        $("res-url").textContent = `${item.method} ${item.url}`;
+        $("res-body").textContent = item.formattedBody;
+      }
+
+      async function executeRequest({ method, path, body, useAuth }) {
+        const url = `${getBaseUrl()}${path}`;
+        const headers = {};
+        if (useAuth && jwtInput.value.trim()) {
+          headers["Authorization"] = `Bearer ${jwtInput.value.trim()}`;
+        }
+        const opts = { method, headers };
+        const curlParts = [`curl -i -X ${method} '${url}'`];
+        if (headers["Authorization"]) curlParts.push(`  -H 'Authorization: ${headers["Authorization"]}'`);
+        if (method !== "GET" && method !== "DELETE" && body && body.trim()) {
+          headers["Content-Type"] = "application/json";
+          opts.body = body;
+          curlParts.push(`  -H 'Content-Type: application/json'`);
+          curlParts.push(`  -d '${body.replace(/\s+/g, " ").replace(/'/g, "'\\''")}'`);
+        }
+        const curl = curlParts.join(" \\\n");
+        $("curl-preview").textContent = curl;
+
+        const start = performance.now();
+        let status = 0;
+        let statusText = "";
+        let text = "";
+        let parsed = null;
+        try {
+          const res = await fetch(url, opts);
+          status = res.status;
+          statusText = res.statusText;
+          text = await res.text();
+          try {
+            parsed = text ? JSON.parse(text) : null;
+          } catch {}
+        } catch (err) {
+          text = `Fetch error: ${err.message}`;
+        }
+        const ms = Math.round(performance.now() - start);
+        const formattedBody = parsed ? JSON.stringify(parsed, null, 2) : (text || "(empty response)");
+
+        if (status >= 200 && status < 300) {
+          captureFromResponse(path, body, parsed);
+        }
+
+        const entry = {
+          method,
+          path,
+          url,
+          status,
+          statusText,
+          ms,
+          at: new Date().toLocaleTimeString(),
+          formattedBody,
+          parsed,
+          curl
+        };
+        state.history.unshift(entry);
+        if (state.history.length > 20) state.history.pop();
+        showResult(entry);
+        renderHistory();
+        return entry;
+      }
+
+      async function runCurrentRequest() {
+        const btn = $("btn-send");
+        btn.disabled = true;
+        updateCurl();
+        try {
+          await executeRequest({
+            method: methodSelect.value,
+            path: resolvedPath(),
+            body: bodyInput.value,
+            useAuth: includeAuth.checked
+          });
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function runAuthSampleFlow() {
+        const btn = $("btn-run-e2e");
+        btn.disabled = true;
+        const suffix = Date.now().toString().slice(-5);
+        const uid = `flow_${suffix}`;
+        const email = `${uid}@example.com`;
+        const pass = "Password@123";
+        try {
+          const signup = await executeRequest({
+            method: "POST",
+            path: "/api/auth/signup",
+            body: JSON.stringify({ id: uid, email, password: pass }, null, 2),
+            useAuth: false
+          });
+          const otp = signup.parsed?.otp;
+          if (!otp) return;
+
+          await executeRequest({
+            method: "POST",
+            path: "/api/auth/verify-account",
+            body: JSON.stringify({ id: uid, otp }, null, 2),
+            useAuth: false
+          });
+
+          const signin = await executeRequest({
+            method: "POST",
+            path: "/api/auth/signin",
+            body: JSON.stringify({ id: uid, password: pass }, null, 2),
+            useAuth: false
+          });
+          if (!signin.parsed?.token) return;
+
+          await executeRequest({ method: "GET", path: "/users/me", body: "", useAuth: true });
+          await executeRequest({ method: "GET", path: "/api/accounts/get/all", body: "", useAuth: true });
+          await executeRequest({
+            method: "POST",
+            path: "/api/auth/refreshtoken",
+            body: JSON.stringify({ refreshToken: signin.parsed.refreshToken }, null, 2),
+            useAuth: false
+          });
+          await executeRequest({ method: "POST", path: "/api/auth/logout", body: "", useAuth: true });
+          await executeRequest({ method: "GET", path: "/users/me", body: "", useAuth: true });
+
+          const meOp = state.operations.find((o) => o.path === "/users/me" && o.method === "GET");
+          if (meOp) selectOperation(meOp);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $("btn-load-spec").addEventListener("click", loadOpenApi);
+      $("btn-send").addEventListener("click", runCurrentRequest);
+      $("btn-run-e2e").addEventListener("click", runAuthSampleFlow);
+      $("btn-fetch-me").addEventListener("click", () =>
+        executeRequest({ method: "GET", path: "/users/me", body: "", useAuth: true })
+      );
+      $("btn-clear-token").addEventListener("click", () => {
+        jwtInput.value = "";
+        decodeJwt("");
+        updateCurl();
+      });
+      $("btn-clear-history").addEventListener("click", () => {
+        state.history = [];
+        renderHistory();
+      });
+      $("btn-use-otp").addEventListener("click", () => {
+        const op = state.operations.find((o) => o.path === "/api/auth/verify-account");
+        if (op) selectOperation(op);
+      });
+      $("btn-use-refresh").addEventListener("click", () => {
+        const op = state.operations.find((o) => o.path === "/api/auth/refreshtoken");
+        if (op) selectOperation(op);
+      });
+      $("btn-format-json").addEventListener("click", () => {
+        try {
+          if (bodyInput.value.trim()) {
+            bodyInput.value = JSON.stringify(JSON.parse(bodyInput.value), null, 2);
+            updateCurl();
+          }
+        } catch (err) {
+          $("res-status").textContent = "JSON không hợp lệ";
+          $("res-status").className = "http-badge err";
+          $("res-body").textContent = err.message;
+        }
+      });
+      $("btn-copy-curl").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText($("curl-preview").textContent);
+          $("btn-copy-curl").textContent = "Đã copy!";
+          setTimeout(() => ($("btn-copy-curl").textContent = "Copy curl"), 1200);
+        } catch {}
+      });
+
+      [baseUrlInput, jwtInput, methodSelect, pathInput, bodyInput, includeAuth].forEach((el) => {
+        el.addEventListener("input", () => {
+          if (el === pathInput) renderPathParams(pathInput.value);
+          if (el === jwtInput) decodeJwt(jwtInput.value.trim());
+          updateCurl();
+        });
+        el.addEventListener("change", updateCurl);
+      });
+
+      filterInput.addEventListener("input", renderEndpointList);
+
+      updateCurl();
+      loadOpenApi();
+    })();
+  </script>
+</body>
+</html>

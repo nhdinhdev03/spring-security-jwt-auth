@@ -13,6 +13,6 @@ public enum SecurityERole {
                 return securityRole;
             }
         }
-        throw new IllegalArgumentException("Không tìm thấy vai trò với tên: " + role);
+        throw new IllegalArgumentException("Unknown role: " + role);
     }
 }
