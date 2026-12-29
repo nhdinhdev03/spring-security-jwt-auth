@@ -8,6 +8,8 @@
   <img src="https://img.shields.io/badge/OpenAPI%203-springdoc%202.10.3-85EA2D?style=flat-square&logo=swagger&logoColor=black" alt="OpenAPI 3 springdoc 2.10.3" />
   <img src="https://img.shields.io/badge/CycloneDX-1.6%20SBOM-0A66C2?style=flat-square" alt="CycloneDX 1.6 SBOM" />
   <img src="https://img.shields.io/badge/Security%20Tests-61%20Passing-10B981?style=flat-square" alt="Security Tests: 61 Passing" />
+  <a href="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/security-gate.yml"><img src="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/security-gate.yml/badge.svg?branch=main" alt="Enterprise Security Gate" /></a>
+  <a href="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/deploy-pages.yml"><img src="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/deploy-pages.yml/badge.svg?branch=main" alt="Deploy GitHub Pages" /></a>
   <a href="https://nhdinhdev03.github.io/spring-security-jwt-auth/"><img src="https://img.shields.io/badge/Live%20Security%20Lab-GitHub%20Pages-38BDF8?style=flat-square&logo=githubpages&logoColor=white" alt="Live Security Lab: GitHub Pages" /></a>
 </p>
 
