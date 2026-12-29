@@ -3,22 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src http: https:; base-uri 'none'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src http: https:; base-uri 'none'; form-action 'none';" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <meta name="description" content="Enterprise Interactive Security Verification Lab for Spring Boot 3.5 & Spring Security 6 JWT Auth — Live WebCrypto HS256, SHA-256 Refresh Rotation & Family Revocation, OTP/Login Brute-Force Lockout, Anti-IDOR, Live API Probe & 61-Test Matrix." />
   <title>Spring Security JWT Auth — Interactive Enterprise Security Lab</title>
   <style>
     :root {
-      --bg-canvas: #080d17;
-      --bg-surface: #0f172a;
-      --bg-card: #131d33;
-      --bg-card-alt: #18233c;
-      --bg-input: #0b1222;
-      --border-subtle: #24324d;
-      --border-strong: #35496e;
-      --text-primary: #f1f5f9;
+      --bg-canvas: #06090e;
+      --bg-surface: #0e131b;
+      --bg-card: #131922;
+      --bg-card-alt: #1a2230;
+      --bg-input: #090d14;
+      --border-subtle: #232d3d;
+      --border-strong: #324156;
+      --text-primary: #f8fafc;
       --text-secondary: #cbd5e1;
       --text-muted: #94a3b8;
-      --accent-cyan: #38bdf8;
+      --accent-cyan: #10e4f9;
       --accent-indigo: #818cf8;
       --status-pass: #10b981;
       --status-pass-bg: rgba(16, 185, 129, 0.14);
@@ -29,14 +32,14 @@
       --status-warn: #fbbf24;
       --status-warn-bg: rgba(245, 158, 11, 0.14);
       --status-warn-border: rgba(245, 158, 11, 0.45);
-      --status-info-bg: rgba(56, 189, 248, 0.14);
-      --status-info-border: rgba(56, 189, 248, 0.42);
+      --status-info-bg: rgba(16, 228, 249, 0.12);
+      --status-info-border: rgba(16, 228, 249, 0.42);
       --radius-sm: 6px;
       --radius-md: 10px;
       --radius-lg: 14px;
-      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
-      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.4);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -304,10 +307,57 @@
     }
 
     .tab-btn[aria-selected="true"] {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(129, 140, 248, 0.12));
+      background: linear-gradient(135deg, rgba(16, 228, 249, 0.14), rgba(16, 185, 129, 0.09));
       border-color: var(--accent-cyan);
       color: var(--text-primary);
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+      box-shadow: 0 0 0 1px rgba(16, 228, 249, 0.25);
+    }
+
+    .quick-bar {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--status-info-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .quick-bar-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 210px;
+    }
+    .quick-bar-title {
+      font-size: 0.76rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+    }
+    .quick-bar-status {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+    .btn-cyan {
+      background: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      color: #050a10;
+      font-weight: 700;
+    }
+    .btn-cyan:hover:not(:disabled) {
+      background: #4ef0ff;
+      border-color: #4ef0ff;
+    }
+    @media (min-width: 980px) {
+      .sticky-log {
+        position: sticky;
+        top: 80px;
+      }
     }
 
     .tab-btn svg { flex-shrink: 0; color: var(--accent-cyan); }
@@ -712,6 +762,9 @@
           <button type="button" class="lang-btn" id="btn-lang-vi" aria-pressed="true">VI</button>
           <button type="button" class="lang-btn" id="btn-lang-en" aria-pressed="false">EN</button>
         </div>
+        <a class="repo-link" href="https://nhdinhdev03.github.io/nhdinhdev03/" target="_blank" rel="noopener noreferrer">
+          <span>@nhdinhdev03</span>
+        </a>
         <a class="repo-link" href="https://github.com/nhdinhdev03/spring-security-jwt-auth" target="_blank" rel="noopener noreferrer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
@@ -755,6 +808,20 @@
         <div class="stat-box">
           <div class="stat-val">5-State</div>
           <div class="stat-lbl" data-i18n="statGate">SHA-Pinned CI/CD Release Gate</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="quick-bar" role="region" aria-label="One-click security test bar">
+        <div class="quick-bar-meta">
+          <span class="quick-bar-title">Quick Test — 1 Click</span>
+          <span class="quick-bar-status" id="quick-test-status">Chọn 1 nút để chạy thử ngay toàn bộ kịch bản bảo mật trực quan.</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-cyan" id="btn-quick-jwt">▶ Test JWT &amp; Replay (Tab 1)</button>
+          <button type="button" class="btn btn-warn" id="btn-quick-auth">▶ Test OTP, Lockout &amp; IDOR (Tab 2)</button>
+          <button type="button" class="btn" id="btn-quick-live">↗ Live API Probe (Tab 3)</button>
         </div>
       </div>
     </div>
@@ -929,7 +996,7 @@
         </div>
 
         <div class="stack">
-          <div class="card">
+          <div class="card sticky-log">
             <div class="card-header">
               <div>
                 <h2 class="card-title" data-i18n="logTitle">Nhật ký xác thực mật mã trực tiếp</h2>
@@ -2659,6 +2726,76 @@
       document.getElementById('probe-headers-output').textContent = 'Ready to probe live Spring Boot backend.';
       document.getElementById('probe-raw-output').textContent = 'Click "Run Full 9-Step Live Security Probe" when Spring Boot is running.';
       renderMatrixTable();
+
+      /* ======================== QUICK 1-CLICK RUNNERS ======================== */
+      function waitMs(ms) {
+        return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+      }
+      function setQuickStatus(text) {
+        const elStatus = document.getElementById('quick-test-status');
+        if (elStatus) elStatus.textContent = text;
+      }
+
+      document.getElementById('btn-quick-jwt').addEventListener('click', async function () {
+        const btn = this;
+        btn.disabled = true;
+        try {
+          document.getElementById('tab-crypto').click();
+          setQuickStatus('Đang chạy 7 kịch bản JWT HS256 & Refresh Token Replay...');
+          const steps = [
+            'btn-mint-session',
+            'btn-verify-valid',
+            'btn-atk-algnone',
+            'btn-atk-tamper',
+            'btn-atk-iss',
+            'btn-atk-type',
+            'btn-rotate-key',
+            'btn-atk-dualkey',
+            'btn-rf-auto'
+          ];
+          for (const id of steps) {
+            const target = document.getElementById(id);
+            if (target) target.click();
+            await waitMs(180);
+          }
+          setQuickStatus('Hoàn tất: đã xác thực HS256, chặn mọi token giả mạo & thu hồi toàn bộ Token Family.');
+          const logPanel = document.getElementById('crypto-log-list');
+          if (logPanel) logPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('btn-quick-auth').addEventListener('click', async function () {
+        const btn = this;
+        btn.disabled = true;
+        try {
+          document.getElementById('tab-auth').click();
+          setQuickStatus('Đang chạy mô phỏng OTP 5 lần, Lockout 429, Anti-Enumeration & Anti-IDOR...');
+          const steps = [
+            'btn-otp-regen',
+            'btn-otp-burst',
+            'btn-otp-cross',
+            'btn-login-6x',
+            'btn-enum-ghost',
+            'btn-idor-test',
+            'btn-rbac-test'
+          ];
+          for (const id of steps) {
+            const target = document.getElementById(id);
+            if (target) target.click();
+            await waitMs(160);
+          }
+          setQuickStatus('Hoàn tất: OTP khóa tại lần 5, Login khóa tạm 429, Anti-IDOR chặn 403.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('btn-quick-live').addEventListener('click', function () {
+        document.getElementById('tab-probe').click();
+        setQuickStatus('Đã mở Live API Probe — nhập URL backend Spring Boot (mặc định http://localhost:8081) để kiểm thử thật.');
+      });
     })();
   </script>
 </body>
