@@ -430,6 +430,8 @@ class Wave4PortabilityVerificationTest {
         assertThat(skillText).contains("description:");
         assertThat(skillText).contains("Auto-Discovery");
         assertThat(skillText).contains("Safe-Edit");
+        assertThat(skillText).contains("MUST PASS Before Finishing");
+        assertThat(skillText).contains("Concurrent `/refreshtoken` race");
 
         // 2. Validate 4 Pass/Fail checklists & standardized audit report template
         var checklistPrefixes = java.util.Map.of(

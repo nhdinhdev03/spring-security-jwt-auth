@@ -50,11 +50,20 @@ If a flow does not exist in the repository, mark it **`NOT CONFIGURED`** and ski
 2. Read the caller contract (frontend, API docs, tests) before editing any endpoint response.
 3. Make minimal, centralized root-cause fixes using environment variables / secret injection and existing project libraries (do not add heavy dependencies for a few lines).
 
-### Phase 4 — Verification Gate (Proof Required)
-1. Add or update automated unit/integration tests covering **at minimum**:
-   - Failed logins exceeding rate limit / lockout threshold.
-   - Reused or expired OTP / password-reset token rejection.
-   - Mass-assignment / role-escalation rejection on register.
-   - Old access/refresh token rejection after password reset, password change, or logout.
-2. Run the project's build and test suite; verify no API contract regression.
-3. Output the completed report using the exact structure in [templates/audit-report.md](./templates/audit-report.md).
+### Phase 4 — Mandatory Self-Verification Gate (MUST PASS Before Finishing)
+Do **not** report completion until every applicable item below is executed and verified with real output (`PASS`, or explicitly reported `FAIL`/`BLOCKED` — never silently skipped):
+1. **Abuse & Negative Auth Tests:**
+   - Login rate limit / lockout exceeded -> `429` (+ `Retry-After`).
+   - **Unverified or locked account + WRONG password** -> same generic `401` as unknown user (no status oracle / no inline OTP leak).
+   - Expired or reused OTP / password-reset token -> rejected (`400`/`401`).
+   - Mass-assignment (`role: "ADMIN"`, `verified: true`) on register -> rejected (`403`) or ignored.
+   - **Concurrent `/refreshtoken` race** (2 parallel calls with same token) -> at most 1 succeeds; replay revokes entire family.
+   - Old access/refresh token after reset, password change, or logout -> rejected (`401`/`403`).
+2. **Fail-Closed Runtime & Boundary Checks:**
+   - Dev-only shortcuts (`devOtp`, ephemeral secret) default **`false`** when env is **unset**, and prod fails fast when secret or required SMTP/mailer is missing.
+   - Oversized JSON body (`> 64–256 KB`) and oversized password (`> 128` chars) rejected before expensive hashing (`scrypt`/`Argon2`/`BCrypt`).
+   - Security headers present: `CSP`, `HSTS` (HTTPS/prod), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store`; no raw `refreshToken` echoed in JSON when using an `HttpOnly` cookie.
+   - Persistent auth store handles concurrent writes atomically (DB transaction/lock or mutex + atomic temp-file rename; flag JSON file stores as non-production).
+3. **Project Build, Suite & Security Scans:**
+   - Run the project's full test + build + integrity suite **plus** secret/dependency audit (`npm audit --omit=dev`, `run-all.{ps1,sh}`, or Maven/Gradle equivalents).
+   - Output the completed report using the exact structure in [templates/audit-report.md](./templates/audit-report.md). If any check is `FAIL`, fix it and re-run before finishing.

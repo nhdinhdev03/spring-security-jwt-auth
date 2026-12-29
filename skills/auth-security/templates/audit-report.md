@@ -31,10 +31,15 @@ Use this exact structure after completing Phases 1–4 of `skills/auth-security/
 
 | Test / Command | Result | Evidence |
 | :--- | :---: | :--- |
-| Rate limit / lockout test | `PASS` / `FAIL` / `BLOCKED` | Observed status code / test name |
+| Rate limit / lockout test (`429` + `Retry-After`) | `PASS` / `FAIL` / `BLOCKED` | Observed status code / test name |
+| Unverified or locked user + wrong password (`401` generic) | `PASS` / `FAIL` / `BLOCKED` | Observed status code (no status oracle) |
 | Expired / reused OTP or reset token | `PASS` / `FAIL` / `BLOCKED` | Observed status code / test name |
 | Mass-assignment / role escalation | `PASS` / `FAIL` / `BLOCKED` | Observed status code / test name |
+| Concurrent `/refreshtoken` race + replay family revocation | `PASS` / `FAIL` / `BLOCKED` | At most 1 succeeds; family revoked |
 | Post-reset / post-logout old token rejection | `PASS` / `FAIL` / `BLOCKED` | Observed status code / test name |
+| Fail-closed env (`devOtp=false` when unset, prod secret + SMTP) | `PASS` / `FAIL` / `BLOCKED` | Observed startup/behavior test |
+| Headers (`CSP`, `HSTS`, `nosniff`, `no-store`) & body/pw cap | `PASS` / `FAIL` / `BLOCKED` | Observed headers / `400` or `413` |
+| Secret & dependency scan (`run-all` / `npm audit` / CVE) | `PASS` / `FAIL` / `BLOCKED` | Exact findings / missing tools noted |
 | Project build & full test suite | `PASS` / `FAIL` / `BLOCKED` | Exact count (`X passed, Y failed, Z skipped`) |
 
 ## 5. Residual Risks & External Actions
