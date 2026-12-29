@@ -1,0 +1,2665 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src http: https:; base-uri 'none'; form-action 'none';" />
+  <meta name="description" content="Enterprise Interactive Security Verification Lab for Spring Boot 3.5 & Spring Security 6 JWT Auth — Live WebCrypto HS256, SHA-256 Refresh Rotation & Family Revocation, OTP/Login Brute-Force Lockout, Anti-IDOR, Live API Probe & 61-Test Matrix." />
+  <title>Spring Security JWT Auth — Interactive Enterprise Security Lab</title>
+  <style>
+    :root {
+      --bg-canvas: #080d17;
+      --bg-surface: #0f172a;
+      --bg-card: #131d33;
+      --bg-card-alt: #18233c;
+      --bg-input: #0b1222;
+      --border-subtle: #24324d;
+      --border-strong: #35496e;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #818cf8;
+      --status-pass: #10b981;
+      --status-pass-bg: rgba(16, 185, 129, 0.14);
+      --status-pass-border: rgba(16, 185, 129, 0.42);
+      --status-danger: #fb7185;
+      --status-danger-bg: rgba(244, 63, 94, 0.14);
+      --status-danger-border: rgba(244, 63, 94, 0.45);
+      --status-warn: #fbbf24;
+      --status-warn-bg: rgba(245, 158, 11, 0.14);
+      --status-warn-border: rgba(245, 158, 11, 0.45);
+      --status-info-bg: rgba(56, 189, 248, 0.14);
+      --status-info-border: rgba(56, 189, 248, 0.42);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      font-size: 16px;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.10), transparent 38%),
+        radial-gradient(circle at 88% 8%, rgba(129, 140, 248, 0.10), transparent 40%),
+        var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--accent-cyan);
+      color: #06101f;
+      padding: 10px 16px;
+      font-weight: 700;
+      z-index: 1000;
+      border-radius: 0 0 var(--radius-sm) 0;
+    }
+    .skip-link:focus { left: 0; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-cyan);
+      outline-offset: 2px;
+    }
+
+    /* Header & Hero */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(8, 13, 23, 0.90);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+      flex-wrap: wrap;
+      padding: 8px 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(16, 185, 129, 0.2));
+      border: 1px solid var(--status-info-border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: var(--accent-cyan);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+
+    .lang-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      padding: 6px 12px;
+      min-height: 34px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border-radius: 4px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .lang-btn[aria-pressed="true"] {
+      background: var(--accent-cyan);
+      color: #06101f;
+    }
+
+    .repo-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      min-height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .repo-link:hover { border-color: var(--accent-cyan); background: var(--bg-card-alt); }
+
+    .hero {
+      padding: 26px 0 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+    @media (min-width: 960px) {
+      .hero-grid { grid-template-columns: 1.55fr 1fr; }
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.45rem, 2.5vw, 2.05rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 0 14px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      max-width: 72ch;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .pill.pass { background: var(--status-pass-bg); border-color: var(--status-pass-border); color: #6ee7b7; }
+    .pill.info { background: var(--status-info-bg); border-color: var(--status-info-border); color: #7dd3fc; }
+    .pill.warn { background: var(--status-warn-bg); border-color: var(--status-warn-border); color: #fcd34d; }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .stat-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .stat-val.pass { color: #34d399; }
+    .stat-val.cyan { color: var(--accent-cyan); }
+
+    .stat-lbl {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Navigation Tabs */
+    .tab-bar-wrap {
+      padding: 16px 0 0;
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+
+    .tab-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      padding: 12px 14px;
+      min-height: 54px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+      touch-action: manipulation;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-primary);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(129, 140, 248, 0.12));
+      border-color: var(--accent-cyan);
+      color: var(--text-primary);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+
+    .tab-btn svg { flex-shrink: 0; color: var(--accent-cyan); }
+    .tab-title { display: block; font-size: 0.88rem; font-weight: 700; line-height: 1.25; }
+    .tab-desc { display: block; font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Main Panel Layout */
+    main {
+      padding: 20px 0 48px;
+    }
+
+    .tab-panel[hidden] { display: none; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    @media (min-width: 980px) {
+      .grid-2 { grid-template-columns: 1.12fr 0.88fr; }
+      .grid-2.equal { grid-template-columns: 1fr 1fr; }
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+    }
+
+    .card-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Buttons & Inputs */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 14px;
+      min-height: 40px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card-alt);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent-cyan); background: #1e2d4a; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) { background: #0369a1; }
+
+    .btn-pass {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--status-pass-border);
+      color: #6ee7b7;
+    }
+    .btn-pass:hover:not(:disabled) { background: rgba(16, 185, 129, 0.28); }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: var(--status-danger-border);
+      color: #fda4af;
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(244, 63, 94, 0.26); }
+
+    .btn-warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: var(--status-warn-border);
+      color: #fcd34d;
+    }
+    .btn-warn:hover:not(:disabled) { background: rgba(245, 158, 11, 0.26); }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .input, .select {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+    }
+    .input:focus, .select:focus { border-color: var(--accent-cyan); outline: none; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22); }
+
+    /* Badges & Code Views */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent;
+    }
+    .badge-pass { background: var(--status-pass-bg); color: #6ee7b7; border-color: var(--status-pass-border); }
+    .badge-danger { background: var(--status-danger-bg); color: #fda4af; border-color: var(--status-danger-border); }
+    .badge-warn { background: var(--status-warn-bg); color: #fcd34d; border-color: var(--status-warn-border); }
+    .badge-info { background: var(--status-info-bg); color: #7dd3fc; border-color: var(--status-info-border); }
+    .badge-neutral { background: rgba(148, 163, 184, 0.14); color: var(--text-secondary); border-color: var(--border-strong); }
+
+    .jwt-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+    .jwt-h { color: #fda4af; }
+    .jwt-p { color: #a5b4fc; }
+    .jwt-s { color: #6ee7b7; }
+    .jwt-dot { color: var(--text-muted); font-weight: 700; }
+
+    .code-panel {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kv-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      min-width: 0;
+    }
+
+    .kv-k {
+      font-size: 0.70rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kv-v {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(30, 41, 59, 0.75);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Log Stream */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .log-entry {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--accent-cyan);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .log-entry.pass { border-left-color: var(--status-pass); }
+    .log-entry.danger { border-left-color: var(--status-danger); }
+    .log-entry.warn { border-left-color: var(--status-warn); }
+
+    .log-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .log-title { font-weight: 700; color: var(--text-primary); }
+    .log-meta { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
+    .log-detail { color: var(--text-secondary); font-size: 0.79rem; overflow-wrap: anywhere; }
+
+    /* Progress Bar & Timing Bar */
+    .meter-track {
+      height: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-cyan);
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+    .meter-fill.warn { background: var(--status-warn); }
+    .meter-fill.danger { background: var(--status-danger); }
+    .meter-fill.pass { background: var(--status-pass); }
+
+    .callout {
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      font-size: 0.82rem;
+      border: 1px solid var(--status-info-border);
+      background: var(--status-info-bg);
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+    .callout.warn { border-color: var(--status-warn-border); background: var(--status-warn-bg); }
+    .callout.danger { border-color: var(--status-danger-border); background: var(--status-danger-bg); }
+    .callout.pass { border-color: var(--status-pass-border); background: var(--status-pass-bg); }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    .chip {
+      padding: 6px 11px;
+      min-height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .chip[aria-pressed="true"] {
+      background: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      color: #06101f;
+    }
+
+    .footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 20px 0 32px;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .footer a { color: var(--accent-cyan); text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <p class="brand-title">Spring Security JWT Auth — Security Lab</p>
+          <span class="brand-sub" data-i18n="brandSub">Dual-Mode WebCrypto Sandbox &amp; Live Spring Boot 3.5 Probe</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="lang-toggle" role="group" aria-label="Language switch">
+          <button type="button" class="lang-btn" id="btn-lang-vi" aria-pressed="true">VI</button>
+          <button type="button" class="lang-btn" id="btn-lang-en" aria-pressed="false">EN</button>
+        </div>
+        <a class="repo-link" href="https://github.com/nhdinhdev03/spring-security-jwt-auth" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
+            <path d="M9 18c-4.51 2-5-2-7-2"></path>
+          </svg>
+          <span>GitHub Repository</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <h1 data-i18n="heroTitle">Phòng Lab Kiểm Thử Bảo Mật Tương Tác — Spring Security JWT</h1>
+        <p data-i18n="heroDesc">
+          Trực quan hóa và kiểm chứng trực tiếp các lớp phòng thủ Enterprise (Waves 1–4): ký và xác thực HS256 thật ngay trên trình duyệt bằng Web Crypto API, mô phỏng tấn công giả mạo JWT / Replay Refresh Token thu hồi toàn bộ Token Family, chống Brute-Force OTP &amp; Login, Anti-IDOR, và kết nối trực tiếp backend Spring Boot 3.5.16.
+        </p>
+        <div class="pill-row">
+          <span class="pill pass">Spring Boot 3.5.16</span>
+          <span class="pill pass">JJWT 0.12.7 · HS256</span>
+          <span class="pill info">WebCrypto SubtleCrypto</span>
+          <span class="pill info">CycloneDX 1.6 SBOM</span>
+          <span class="pill warn">Zero CDN · CSP-Clean</span>
+        </div>
+      </div>
+
+      <div class="hero-stats" aria-label="Security program metrics">
+        <div class="stat-box">
+          <div class="stat-val pass">61 / 61</div>
+          <div class="stat-lbl" data-i18n="statTests">Automated Security Tests</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val cyan">4 Waves</div>
+          <div class="stat-lbl" data-i18n="statWaves">AppSec · Supply Chain · Ops · Skill</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val">SHA-256</div>
+          <div class="stat-lbl" data-i18n="statRefresh">Hashed Single-Use Refresh Chain</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val">5-State</div>
+          <div class="stat-lbl" data-i18n="statGate">SHA-Pinned CI/CD Release Gate</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="container tab-bar-wrap">
+      <div class="tab-bar" role="tablist" aria-label="Security lab modules">
+        <button type="button" class="tab-btn" role="tab" id="tab-crypto" aria-controls="panel-crypto" aria-selected="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>
+            <span class="tab-title" data-i18n="t1Title">1. JWT &amp; Refresh Rotation</span>
+            <span class="tab-desc" data-i18n="t1Desc">Live WebCrypto HS256 &amp; Replay Lab</span>
+          </span>
+        </button>
+
+        <button type="button" class="tab-btn" role="tab" id="tab-auth" aria-controls="panel-auth" aria-selected="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span>
+            <span class="tab-title" data-i18n="t2Title">2. OTP, Lockout &amp; Anti-IDOR</span>
+            <span class="tab-desc" data-i18n="t2Desc">Brute-Force, Timing &amp; RBAC Simulator</span>
+          </span>
+        </button>
+
+        <button type="button" class="tab-btn" role="tab" id="tab-probe" aria-controls="panel-probe" aria-selected="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>
+            <span class="tab-title" data-i18n="t3Title">3. Live Spring Boot Probe</span>
+            <span class="tab-desc" data-i18n="t3Desc">Real HTTP API &amp; Security Headers</span>
+          </span>
+        </button>
+
+        <button type="button" class="tab-btn" role="tab" id="tab-gate" aria-controls="panel-gate" aria-selected="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span>
+            <span class="tab-title" data-i18n="t4Title">4. 61-Test Gate &amp; SBOM</span>
+            <span class="tab-desc" data-i18n="t4Desc">4-Wave Matrix, Headers &amp; Skill v2.0</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <main id="main-content" class="container">
+    <!-- ==================== TAB 1: LIVE WEBCRYPTO JWT & REFRESH ROTATION ==================== -->
+    <section id="panel-crypto" class="tab-panel" role="tabpanel" aria-labelledby="tab-crypto">
+      <div class="grid-2">
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="c1Title">Bộ tạo &amp; xác thực HS256 WebCrypto thực (SubtleCrypto)</h2>
+                <p class="card-subtitle" data-i18n="c1Sub">Tất cả khóa 256-bit và chữ ký HMAC-SHA256 đều được sinh động bằng window.crypto.getRandomValues &amp; crypto.subtle.</p>
+              </div>
+              <span class="badge badge-info" id="crypto-engine-badge">SubtleCrypto HS256</span>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="jwt-subject" data-i18n="lblSubject">Subject (sub / username)</label>
+                <input id="jwt-subject" class="input" type="text" value="alice_dev" maxlength="40" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="jwt-issuer" data-i18n="lblIssuer">Expected Issuer (iss)</label>
+                <input id="jwt-issuer" class="input" type="text" value="spring-security-jwt-auth" readonly />
+              </div>
+              <div class="field">
+                <label for="jwt-audience" data-i18n="lblAudience">Expected Audience (aud)</label>
+                <input id="jwt-audience" class="input" type="text" value="spring-security-jwt-clients" readonly />
+              </div>
+            </div>
+
+            <div class="kv-grid">
+              <div class="kv-item">
+                <div class="kv-k">Current Key (kid: current)</div>
+                <div class="kv-v" id="kv-current-key">...</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-k">Previous Key (kid: previous)</div>
+                <div class="kv-v" id="kv-previous-key">NONE</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-k">User Generation (ug)</div>
+                <div class="kv-v" id="kv-ug">0</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-k">Active Token Status</div>
+                <div class="kv-v" id="kv-jwt-state">READY</div>
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-bottom: 14px;">
+              <button type="button" class="btn btn-primary" id="btn-mint-session" data-i18n="btnMint">Cấp Access JWT + Refresh Token mới</button>
+              <button type="button" class="btn btn-pass" id="btn-verify-valid" data-i18n="btnVerifyValid">Xác thực JWT hợp lệ (200)</button>
+              <button type="button" class="btn btn-warn" id="btn-rotate-key" data-i18n="btnRotateKey">Xoay vòng khóa Dual-Key (PT-11)</button>
+            </div>
+
+            <div class="kv-k" style="margin-bottom: 6px;">Active Compact Access JWT (Header . Payload . Signature)</div>
+            <div class="jwt-box" id="jwt-compact-display" aria-label="Compact JWT token"></div>
+
+            <div class="grid-2 equal" style="margin-top: 12px; gap: 10px;">
+              <div>
+                <div class="kv-k" style="margin-bottom: 4px;">Decoded Header</div>
+                <pre class="code-panel" id="jwt-header-json"></pre>
+              </div>
+              <div>
+                <div class="kv-k" style="margin-bottom: 4px;">Decoded Claims (Payload)</div>
+                <pre class="code-panel" id="jwt-payload-json"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="atkTitle">Mô phỏng tấn công JWT một chạm (Live Crypto Verification)</h2>
+                <p class="card-subtitle" data-i18n="atkSub">Mỗi nút dưới đây tự động chế tạo token tấn công và chạy qua đúng bộ kiểm duyệt JwtUtils của hệ thống.</p>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-danger" id="btn-atk-algnone">1. alg: none Forgery (PT-02)</button>
+              <button type="button" class="btn btn-danger" id="btn-atk-tamper">2. Tamper sub -&gt; admin (PT-05)</button>
+              <button type="button" class="btn btn-danger" id="btn-atk-iss">3a. Wrong iss (PT-08)</button>
+              <button type="button" class="btn btn-danger" id="btn-atk-aud">3b. Wrong aud (PT-09)</button>
+              <button type="button" class="btn btn-danger" id="btn-atk-type">3c. token_type="refresh" (PT-10)</button>
+              <button type="button" class="btn btn-pass" id="btn-atk-dualkey">4. Verify Old JWT after Key Rotation (PT-11)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="rfTitle">5. Refresh Token Rotation &amp; Stolen Token Replay Family Revocation</h2>
+                <p class="card-subtitle" data-i18n="rfSub">Bảng DB refreshtoken chỉ lưu SHA-256 digest (không lưu plaintext). Tái sử dụng RT_1 lập tức thu hồi toàn bộ chuỗi và tăng ug.</p>
+              </div>
+              <span class="badge badge-info" id="rf-family-badge">Family: -</span>
+            </div>
+
+            <div class="btn-row" style="margin-bottom: 12px;">
+              <button type="button" class="btn btn-primary" id="btn-rf-step1">Step 1: User Login (RT_1)</button>
+              <button type="button" class="btn btn-warn" id="btn-rf-step2">Step 2: Attacker Rotates (RT_1 -&gt; RT_2)</button>
+              <button type="button" class="btn btn-danger" id="btn-rf-step3">Step 3: Victim Replays RT_1 (Trigger Revoke!)</button>
+              <button type="button" class="btn" id="btn-rf-step4">Step 4: Attacker Uses JWT_2 &amp; RT_2</button>
+              <button type="button" class="btn btn-danger" id="btn-rf-auto">Run Full Replay Chain</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Label</th>
+                    <th>SHA-256 Digest (Stored in DB)</th>
+                    <th>Family ID</th>
+                    <th>Revoked</th>
+                    <th>Holder / State</th>
+                  </tr>
+                </thead>
+                <tbody id="rf-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="logTitle">Nhật ký xác thực mật mã trực tiếp</h2>
+                <p class="card-subtitle" data-i18n="logSub">Hiển thị kết quả thực thi crypto.subtle.verify, kiểm tra claim pinning và trạng thái TokenStore.ug.</p>
+              </div>
+              <button type="button" class="btn" id="btn-clear-crypto-log" style="min-height: 34px; padding: 5px 10px;">Clear Log</button>
+            </div>
+            <div class="log-list" id="crypto-log-list" aria-live="polite"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">JwtUtils &amp; RefreshTokenService Enforcement Rules</h2>
+                <p class="card-subtitle">Đối chiếu trực tiếp với mã nguồn Java trong Spring-Security-JWT.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Control</th>
+                    <th>Server-Side Enforcement</th>
+                    <th>Test IDs</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Algorithm Pinning</strong></td>
+                    <td>Strict <span class="mono">HS256</span> only; rejects <span class="mono">alg: none</span> &amp; <span class="mono">HS512</span></td>
+                    <td><span class="badge badge-pass">PT-02, PT-03</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Claim Pinning</strong></td>
+                    <td>Requires <span class="mono">jti</span>, <span class="mono">iss</span>, <span class="mono">aud</span>, <span class="mono">exp</span> (30s skew), <span class="mono">token_type="access"</span></td>
+                    <td><span class="badge badge-pass">PT-06..10</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>DoS Guard</strong></td>
+                    <td>Rejects JWT headers <span class="mono">&gt; 4096 chars</span> before cryptographic parse</td>
+                    <td><span class="badge badge-pass">PT-13</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Dual-Key Rotation</strong></td>
+                    <td>Verifies <span class="mono">signingKey</span> first, falls back to <span class="mono">previousSigningKey</span></td>
+                    <td><span class="badge badge-pass">PT-11</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Family Revocation</strong></td>
+                    <td>Atomic <span class="mono">markRevokedIfActive</span> + <span class="mono">revokeAllActiveByAccountId</span> + <span class="mono">ug++</span></td>
+                    <td><span class="badge badge-pass">PT-15, W1-JWT-01</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: AUTH, OTP, LOCKOUT & ANTI-IDOR SIMULATOR ==================== -->
+    <section id="panel-auth" class="tab-panel" role="tabpanel" aria-labelledby="tab-auth" hidden>
+      <div class="grid-2 equal">
+        <!-- 2A: OTP Brute-Force -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" data-i18n="otpTitle">1. Chống Brute-Force OTP 5 lần &amp; Cô lập Mục đích</h2>
+              <p class="card-subtitle">Mô phỏng bảng <span class="mono">Verifications</span>: CSPRNG 6 số, <span class="mono">MessageDigest.isEqual</span>, tự động đặt <span class="mono">active=false</span> tại lần sai thứ 5.</p>
+            </div>
+            <span class="badge badge-pass" id="otp-active-badge">active=true</span>
+          </div>
+
+          <div class="kv-grid">
+            <div class="kv-item">
+              <div class="kv-k">Active CSPRNG OTP (Dev View)</div>
+              <div class="kv-v" id="otp-current-code">------</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">Purpose Binding</div>
+              <div class="kv-v" id="otp-purpose">VERIFY_ACCOUNT</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">DB attemptCount</div>
+              <div class="kv-v" id="otp-attempts">0 / 5</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">Account.verified</div>
+              <div class="kv-v" id="otp-verified">false</div>
+            </div>
+          </div>
+
+          <div class="meter-track" aria-label="OTP failed attempts progress">
+            <div class="meter-fill" id="otp-meter"></div>
+          </div>
+
+          <div class="field-row" style="margin-top: 10px;">
+            <div class="field">
+              <label for="otp-input">Submitted 6-Digit OTP</label>
+              <input id="otp-input" class="input" type="text" maxlength="6" placeholder="000000" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="otp-endpoint">Target Endpoint</label>
+              <select id="otp-endpoint" class="select">
+                <option value="VERIFY_ACCOUNT">POST /api/auth/verify-account</option>
+                <option value="RESET_PASSWORD">PUT /api/auth/reset-password</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-bottom: 12px;">
+            <button type="button" class="btn btn-primary" id="btn-otp-submit">Verify Input</button>
+            <button type="button" class="btn btn-danger" id="btn-otp-wrong">Submit Wrong OTP (+1)</button>
+            <button type="button" class="btn btn-danger" id="btn-otp-burst">Simulate 5x Brute-Force</button>
+            <button type="button" class="btn btn-warn" id="btn-otp-cross">Cross-Purpose Test (PT-24)</button>
+            <button type="button" class="btn btn-warn" id="btn-otp-expire">Expire OTP</button>
+            <button type="button" class="btn btn-pass" id="btn-otp-regen">Regenerate Fresh OTP</button>
+          </div>
+
+          <div class="callout" id="otp-result-box" aria-live="polite">Sẵn sàng kiểm thử xác thực OTP (PT-22, PT-23, PT-24, W1-BRUTE-02).</div>
+        </div>
+
+        <!-- 2B: Login Lockout & Rate Limit -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" data-i18n="lockTitle">2. Khóa tạm Login (429 + Retry-After) &amp; Bảo toàn DB Status</h2>
+              <p class="card-subtitle">5 lần đăng nhập sai kích hoạt khóa bộ nhớ 15 phút (<span class="mono">429</span>) mà vẫn giữ nguyên <span class="mono">Account.status=1</span>; bỏ qua giả mạo <span class="mono">X-Forwarded-For</span>.</p>
+            </div>
+            <span class="badge badge-pass" id="lock-status-badge">ALLOWED</span>
+          </div>
+
+          <div class="kv-grid">
+            <div class="kv-item">
+              <div class="kv-k">Failed Logins</div>
+              <div class="kv-v" id="lock-failures">0 / 5</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">HTTP Status</div>
+              <div class="kv-v" id="lock-http">200 OK</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">Retry-After Header</div>
+              <div class="kv-v" id="lock-retry">-</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">DB Account.status</div>
+              <div class="kv-v" id="lock-db-status">1 (ACTIVE)</div>
+            </div>
+          </div>
+
+          <div class="meter-track" aria-label="Login failure count progress">
+            <div class="meter-fill" id="lock-meter"></div>
+          </div>
+
+          <div class="btn-row" style="margin: 12px 0;">
+            <button type="button" class="btn btn-danger" id="btn-login-fail">Fail Login (+1)</button>
+            <button type="button" class="btn btn-danger" id="btn-login-6x">Simulate 6 Failed Logins</button>
+            <button type="button" class="btn btn-warn" id="btn-login-xff">Spoof X-Forwarded-For (PT-28)</button>
+            <button type="button" class="btn btn-pass" id="btn-login-recover">Recover via OTP Reset (W1-BRUTE-01)</button>
+          </div>
+
+          <div class="callout" id="lock-result-box" aria-live="polite">Account.status=1 được bảo toàn tuyệt đối; chỉ khóa tạm thời trong RateLimitService.</div>
+        </div>
+
+        <!-- 2C: Timing-Equalized Dummy BCrypt -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" data-i18n="enumTitle">3. Chống Liệt Kê Tài Khoản bằng Dummy BCrypt (Anti-Enumeration)</h2>
+              <p class="card-subtitle">Kiểm tra mật khẩu trước cờ <span class="mono">status/verified</span> và chạy <span class="mono">BCrypt(cost=10)</span> với <span class="mono">dummyPasswordHash</span> khi user không tồn tại.</p>
+            </div>
+            <span class="badge badge-info">PT-25 · PT-26</span>
+          </div>
+
+          <div class="btn-row" style="margin-bottom: 12px;">
+            <button type="button" class="btn" id="btn-enum-existing">Existing User (Bad Pass)</button>
+            <button type="button" class="btn" id="btn-enum-locked">Locked User (Bad Pass)</button>
+            <button type="button" class="btn" id="btn-enum-unverified">Unverified User (Bad Pass)</button>
+            <button type="button" class="btn btn-warn" id="btn-enum-ghost">Non-Existent User</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Probe Scenario</th>
+                  <th>HTTP Response</th>
+                  <th>BCrypt Executed</th>
+                  <th>Simulated Latency</th>
+                </tr>
+              </thead>
+              <tbody id="enum-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2D: Cross-Account Anti-IDOR -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" data-i18n="idorTitle">4. Chặn Tấn Công IDOR Đổi Mật Khẩu Chéo Tài Khoản</h2>
+              <p class="card-subtitle">Endpoint <span class="mono">PUT /api/auth/change-password</span> đối chiếu <span class="mono">request.id</span> với <span class="mono">@AuthenticationPrincipal</span> và ghi audit log <span class="mono">IDOR_ATTEMPT_BLOCKED</span>.</p>
+            </div>
+            <span class="badge badge-pass" id="idor-badge">W1-AUTHZ-01</span>
+          </div>
+
+          <div class="kv-grid">
+            <div class="kv-item">
+              <div class="kv-k">Authenticated Principal</div>
+              <div class="kv-v">user_alice (ROLE_USER)</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">Victim DB Hash Integrity</div>
+              <div class="kv-v" id="idor-victim-hash">UNCHANGED</div>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="idor-target">Payload "id" Field Submitted in Request</label>
+              <select id="idor-target" class="select">
+                <option value="user_bob">user_bob (Cross-Account IDOR Attack)</option>
+                <option value="admin_root">admin_root (Privilege Target IDOR)</option>
+                <option value="user_alice">user_alice (Legitimate Self-Update)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-bottom: 12px;">
+            <button type="button" class="btn btn-danger" id="btn-idor-test">Execute PUT /api/auth/change-password</button>
+            <button type="button" class="btn btn-warn" id="btn-rbac-test">Probe Admin API GET /api/accounts/get/all</button>
+          </div>
+
+          <pre class="code-panel" id="idor-audit-output" aria-live="polite"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LIVE SPRING BOOT BACKEND PROBE ==================== -->
+    <section id="panel-probe" class="tab-panel" role="tabpanel" aria-labelledby="tab-probe" hidden>
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="pTitle">Kết Nối Trực Tiếp Spring Boot Backend (Real HTTP Security Probe)</h2>
+            <p class="card-subtitle" data-i18n="pSub">Gửi yêu cầu HTTP thực tế tới instance Spring Boot đang chạy (mặc định http://localhost:8081 hoặc staging URL) để xác minh API, RBAC, Refresh Rotation, Logout Revocation và Security Headers.</p>
+          </div>
+          <span class="badge badge-info" id="probe-conn-badge">STANDBY</span>
+        </div>
+
+        <div class="callout warn">
+          <strong>CORS &amp; Local Dev Tip:</strong> Khi chạy backend ở máy cá nhân và mở trang này từ <span class="mono">https://nhdinhdev03.github.io</span>, hãy bật biến môi trường
+          <span class="mono">CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8081,https://nhdinhdev03.github.io</span> và chạy profile <span class="mono">dev</span> (<span class="mono">.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev</span>) để lấy OTP tự động. Mọi thông tin đăng ký probe đều được sinh ngẫu nhiên bằng <span class="mono">crypto.getRandomValues</span> (không có mật khẩu cứng).
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="probe-base-url">Spring Boot Base URL</label>
+            <input id="probe-base-url" class="input" type="url" value="http://localhost:8081" placeholder="http://localhost:8081" />
+          </div>
+          <div class="field">
+            <label for="probe-manual-otp">Manual OTP Override (Optional if SMTP active)</label>
+            <input id="probe-manual-otp" class="input" type="text" maxlength="6" placeholder="Auto-filled in dev profile" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-probe-full">Run Full 9-Step Live Security Probe</button>
+          <button type="button" class="btn" id="btn-probe-health">1. /actuator/health &amp; /v3/api-docs</button>
+          <button type="button" class="btn" id="btn-probe-signup">2. Signup -&gt; Verify -&gt; Signin</button>
+          <button type="button" class="btn" id="btn-probe-authz">3. /users/me &amp; RBAC 403</button>
+          <button type="button" class="btn" id="btn-probe-lifecycle">4. Refresh Rotation &amp; Logout Revoke</button>
+          <button type="button" class="btn" id="btn-probe-reset">Reset Probe Session</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Live HTTP Probe Execution Results</h2>
+              <p class="card-subtitle">Trạng thái HTTP thực tế, độ trễ (ms) và kết quả kiểm chứng từng bước.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Step</th>
+                  <th>Request</th>
+                  <th>Expected</th>
+                  <th>Actual</th>
+                  <th>Latency</th>
+                  <th>Verdict</th>
+                </tr>
+              </thead>
+              <tbody id="probe-results-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Observed Security Headers &amp; Session State</h2>
+                <p class="card-subtitle">Đọc từ phản hồi HTTP thực (phụ thuộc header CORS expose trên trình duyệt).</p>
+              </div>
+            </div>
+            <div class="kv-grid">
+              <div class="kv-item">
+                <div class="kv-k">Ephemeral Probe User</div>
+                <div class="kv-v" id="probe-user">-</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-k">Captured Access JWT</div>
+                <div class="kv-v" id="probe-jwt-preview">-</div>
+              </div>
+            </div>
+            <pre class="code-panel" id="probe-headers-output"></pre>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Latest Raw Response Preview</h2>
+                <p class="card-subtitle">Nội dung phản hồi mới nhất (đã che gọn token dài).</p>
+              </div>
+            </div>
+            <pre class="code-panel" id="probe-raw-output"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 61-TEST GATE, SBOM & ARCHITECTURE ==================== -->
+    <section id="panel-gate" class="tab-panel" role="tabpanel" aria-labelledby="tab-gate" hidden>
+      <div class="grid-2">
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="gTitle">Ma trận 61 Kiểm thử Bảo mật Tự động (Waves 1–4)</h2>
+                <p class="card-subtitle">Bộ lọc tương tác toàn bộ 7 bộ test JUnit 5: 36 PT-* + 11 W1-* + 4 W2-* + 3 W3-* + 4 W4-* + 3 E2E/Context = 61 Tests.</p>
+              </div>
+              <span class="badge badge-pass" id="matrix-count-badge">61 / 61 Shown</span>
+            </div>
+
+            <div class="filter-row" role="group" aria-label="Filter security tests by wave">
+              <button type="button" class="chip" data-wave="ALL" aria-pressed="true">All (61)</button>
+              <button type="button" class="chip" data-wave="PT" aria-pressed="false">Penetration (36)</button>
+              <button type="button" class="chip" data-wave="W1" aria-pressed="false">Wave 1 AppSec (11)</button>
+              <button type="button" class="chip" data-wave="W2" aria-pressed="false">Wave 2 Supply Chain (4)</button>
+              <button type="button" class="chip" data-wave="W3" aria-pressed="false">Wave 3 Resilience (3)</button>
+              <button type="button" class="chip" data-wave="W4" aria-pressed="false">Wave 4 Portability (4)</button>
+              <button type="button" class="chip" data-wave="E2E" aria-pressed="false">E2E &amp; Context (3)</button>
+            </div>
+
+            <div class="field" style="margin-bottom: 12px;">
+              <label for="matrix-search">Search Test ID, Control, or Attack Vector</label>
+              <input id="matrix-search" class="input" type="search" placeholder="e.g. alg: none, SBOM, IDOR, ransomware, CORS, PT-15..." />
+            </div>
+
+            <div class="table-wrap" style="max-height: 460px; overflow-y: auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Test ID</th>
+                    <th>Wave / Suite</th>
+                    <th>Security Verification Scope</th>
+                    <th>Gate</th>
+                  </tr>
+                </thead>
+                <tbody id="matrix-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Supply Chain, CycloneDX 1.6 SBOM &amp; 5-State CI Gate</h2>
+                <p class="card-subtitle">Quản trị chuỗi cung ứng phần mềm Wave 2 với khóa phiên bản &amp; 40-char SHA pinning.</p>
+              </div>
+            </div>
+
+            <div class="pill-row" style="margin-bottom: 12px;">
+              <span class="badge badge-pass">PASS</span>
+              <span class="badge badge-danger">FAIL</span>
+              <span class="badge badge-warn">BLOCKED</span>
+              <span class="badge badge-neutral">NOT CONFIGURED</span>
+              <span class="badge badge-info">EXCEPTION APPROVED</span>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Supply Chain Layer</th>
+                    <th>Hardened Specification</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Core Stack Patching</strong></td>
+                    <td>Spring Boot <span class="mono">3.5.16</span> · JJWT <span class="mono">0.12.7</span> · springdoc <span class="mono">2.10.3</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Maven Enforcer 3.6.2</strong></td>
+                    <td>Java <span class="mono">&gt;=17</span>, Maven <span class="mono">&gt;=3.9</span>, HTTPS Central only, Release-only deps</td>
+                  </tr>
+                  <tr>
+                    <td><strong>CycloneDX 1.6 SBOM</strong></td>
+                    <td><span class="mono">cyclonedx-maven-plugin 2.9.3</span> -&gt; <span class="mono">target/bom.json</span> &amp; <span class="mono">security-reports/sbom-cyclonedx.json</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Wrapper &amp; Workflows</strong></td>
+                    <td>Pinned <span class="mono">distributionSha256Sum</span> + 100% 40-char commit SHA pinning on all GitHub Actions</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">HTTP Security Headers &amp; Stateless Hardening Checklist</h2>
+                <p class="card-subtitle">Cấu hình trong <span class="mono">WebSecurityConfig.java</span> &amp; <span class="mono">application-prod.properties</span>.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Header / Control</th>
+                    <th>Enforced Policy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono">Content-Security-Policy</td>
+                    <td><span class="mono">default-src 'self'; object-src 'none'; frame-ancestors 'none'</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono">Strict-Transport-Security</td>
+                    <td><span class="mono">max-age=31536000; includeSubDomains</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono">X-Frame-Options</td>
+                    <td><span class="mono">DENY</span> (Anti-Clickjacking)</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">X-Content-Type-Options</td>
+                    <td><span class="mono">nosniff</span> (Anti-MIME Sniffing)</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">Referrer-Policy</td>
+                    <td><span class="mono">strict-origin-when-cross-origin</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono">Permissions-Policy</td>
+                    <td><span class="mono">camera=(), microphone=(), geolocation=()</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono">Cache-Control &amp; Cookies</td>
+                    <td><span class="mono">no-store</span> on auth responses; <span class="mono">0 Set-Cookie</span> headers (Stateless CSRF immunity)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Reusable Framework: skills/security-engineering v2.0.0</h2>
+                <p class="card-subtitle">Kiến trúc phân lớp đa ngôn ngữ với cơ chế nạp adapter theo ngữ cảnh (Zero Repo Coupling).</p>
+              </div>
+              <span class="badge badge-info">6 Stack Adapters</span>
+            </div>
+            <div class="pill-row" style="margin-bottom: 10px;">
+              <span class="pill">java-spring-boot</span>
+              <span class="pill">nodejs-express-nestjs</span>
+              <span class="pill">react</span>
+              <span class="pill">sqlserver-postgresql</span>
+              <span class="pill">docker</span>
+              <span class="pill">github-actions</span>
+            </div>
+            <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary);">
+              Quy trình 12 bước chuẩn hóa (Project ID -&gt; Stack Detection -&gt; Threat Model -&gt; Hardening -&gt; Automated Tests -&gt; 5-State CI/CD Gate -&gt; Standardized Report) đi kèm 10 script kiểm thử chéo nền tảng (<span class="mono">.ps1</span> cho Windows PowerShell 5.1+ &amp; <span class="mono">.sh</span> LF cho Linux/macOS/Git Bash) đã xác thực qua bộ test di động <span class="mono">W4-PORT-01..04</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Spring Security JWT Auth · Enterprise Security Verification Lab · Zero CDN · 100% Client-Side WebCrypto + Optional Live API Probe</span>
+      <span>
+        <a href="https://github.com/nhdinhdev03/spring-security-jwt-auth" target="_blank" rel="noopener noreferrer">Source &amp; Audit Reports</a>
+      </span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================== I18N DICTIONARY ======================== */
+      const I18N = {
+        vi: {
+          brandSub: 'Dual-Mode WebCrypto Sandbox & Live Spring Boot 3.5 Probe',
+          heroTitle: 'Phòng Lab Kiểm Thử Bảo Mật Tương Tác — Spring Security JWT',
+          heroDesc: 'Trực quan hóa và kiểm chứng trực tiếp các lớp phòng thủ Enterprise (Waves 1–4): ký và xác thực HS256 thật ngay trên trình duyệt bằng Web Crypto API, mô phỏng tấn công giả mạo JWT / Replay Refresh Token thu hồi toàn bộ Token Family, chống Brute-Force OTP & Login, Anti-IDOR, và kết nối trực tiếp backend Spring Boot 3.5.16.',
+          statTests: 'Kiểm thử bảo mật tự động',
+          statWaves: 'AppSec · Supply Chain · Ops · Skill',
+          statRefresh: 'Chuỗi Refresh Token băm SHA-256',
+          statGate: 'Cổng phát hành CI/CD ghim SHA',
+          t1Title: '1. JWT & Refresh Rotation',
+          t1Desc: 'WebCrypto HS256 & Replay Lab',
+          t2Title: '2. OTP, Lockout & Anti-IDOR',
+          t2Desc: 'Mô phỏng Brute-Force & RBAC',
+          t3Title: '3. Live Spring Boot Probe',
+          t3Desc: 'Kiểm thử HTTP API & Headers thật',
+          t4Title: '4. 61-Test Gate & SBOM',
+          t4Desc: 'Ma trận 4 Wave, Headers & Skill v2',
+          c1Title: 'Bộ tạo & xác thực HS256 WebCrypto thực (SubtleCrypto)',
+          c1Sub: 'Tất cả khóa 256-bit và chữ ký HMAC-SHA256 đều được sinh động bằng window.crypto.getRandomValues & crypto.subtle.',
+          lblSubject: 'Subject (sub / username)',
+          lblIssuer: 'Expected Issuer (iss)',
+          lblAudience: 'Expected Audience (aud)',
+          btnMint: 'Cấp Access JWT + Refresh Token mới',
+          btnVerifyValid: 'Xác thực JWT hợp lệ (200)',
+          btnRotateKey: 'Xoay vòng khóa Dual-Key (PT-11)',
+          atkTitle: 'Mô phỏng tấn công JWT một chạm (Live Crypto Verification)',
+          atkSub: 'Mỗi nút dưới đây tự động chế tạo token tấn công và chạy qua đúng bộ kiểm duyệt JwtUtils của hệ thống.',
+          rfTitle: '5. Refresh Token Rotation & Stolen Token Replay Family Revocation',
+          rfSub: 'Bảng DB refreshtoken chỉ lưu SHA-256 digest (không lưu plaintext). Tái sử dụng RT_1 lập tức thu hồi toàn bộ chuỗi và tăng ug.',
+          logTitle: 'Nhật ký xác thực mật mã trực tiếp',
+          logSub: 'Hiển thị kết quả thực thi crypto.subtle.verify, kiểm tra claim pinning và trạng thái TokenStore.ug.',
+          otpTitle: '1. Chống Brute-Force OTP 5 lần & Cô lập Mục đích',
+          lockTitle: '2. Khóa tạm Login (429 + Retry-After) & Bảo toàn DB Status',
+          enumTitle: '3. Chống Liệt Kê Tài Khoản bằng Dummy BCrypt (Anti-Enumeration)',
+          idorTitle: '4. Chặn Tấn Công IDOR Đổi Mật Khẩu Chéo Tài Khoản',
+          pTitle: 'Kết Nối Trực Tiếp Spring Boot Backend (Real HTTP Security Probe)',
+          pSub: 'Gửi yêu cầu HTTP thực tế tới instance Spring Boot đang chạy (mặc định http://localhost:8081 hoặc staging URL) để xác minh API, RBAC, Refresh Rotation, Logout Revocation và Security Headers.',
+          gTitle: 'Ma trận 61 Kiểm thử Bảo mật Tự động (Waves 1–4)'
+        },
+        en: {
+          brandSub: 'Dual-Mode WebCrypto Sandbox & Live Spring Boot 3.5 Probe',
+          heroTitle: 'Interactive Enterprise Security Verification Lab — Spring Security JWT',
+          heroDesc: 'Visually test and verify Waves 1–4 enterprise security defenses right in your browser: real Web Crypto HS256 JWT signing & verification, alg:none & payload tampering, SHA-256 Refresh Token replay family revocation, 5-attempt OTP/login lockout, Anti-IDOR, and live Spring Boot 3.5.16 HTTP probing.',
+          statTests: 'Automated Security Tests',
+          statWaves: 'AppSec · Supply Chain · Ops · Skill',
+          statRefresh: 'Hashed Single-Use Refresh Chain',
+          statGate: 'SHA-Pinned CI/CD Release Gate',
+          t1Title: '1. JWT & Refresh Rotation',
+          t1Desc: 'Live WebCrypto HS256 & Replay Lab',
+          t2Title: '2. OTP, Lockout & Anti-IDOR',
+          t2Desc: 'Brute-Force, Timing & RBAC Simulator',
+          t3Title: '3. Live Spring Boot Probe',
+          t3Desc: 'Real HTTP API & Security Headers',
+          t4Title: '4. 61-Test Gate & SBOM',
+          t4Desc: '4-Wave Matrix, Headers & Skill v2.0',
+          c1Title: 'Live WebCrypto HS256 Mint & Verification Engine',
+          c1Sub: 'All 256-bit signing keys and HMAC-SHA256 signatures are generated dynamically via window.crypto.getRandomValues & crypto.subtle.',
+          lblSubject: 'Subject (sub / username)',
+          lblIssuer: 'Expected Issuer (iss)',
+          lblAudience: 'Expected Audience (aud)',
+          btnMint: 'Mint Access JWT + Refresh Token',
+          btnVerifyValid: 'Verify Valid JWT (200)',
+          btnRotateKey: 'Rotate Dual-Key Secret (PT-11)',
+          atkTitle: 'One-Click JWT Attack Simulations (Live Crypto Verification)',
+          atkSub: 'Each button forges a real attack token and passes it through the exact JwtUtils verification policy.',
+          rfTitle: '5. Refresh Token Rotation & Stolen Token Replay Family Revocation',
+          rfSub: 'The refreshtoken DB table stores SHA-256 digests only. Replaying consumed RT_1 revokes the entire token family and increments ug.',
+          logTitle: 'Live Cryptographic Verification Log',
+          logSub: 'Real crypto.subtle.verify outcomes, claim pinning checks, and TokenStore.ug generation tracking.',
+          otpTitle: '1. 5-Attempt OTP Auto-Deactivation & Purpose Isolation',
+          lockTitle: '2. Controlled Login Lockout (429 + Retry-After) & DB Status Preservation',
+          enumTitle: '3. Timing-Equalized Dummy BCrypt Anti-Enumeration',
+          idorTitle: '4. Cross-Account /change-password Anti-IDOR & RBAC Guard',
+          pTitle: 'Connect Live Spring Boot Backend (Real HTTP Security Probe)',
+          pSub: 'Execute real HTTP security probes against a running Spring Boot instance (default http://localhost:8081) to inspect status codes, RBAC 403, refresh rotation, logout revocation, and Security Headers.',
+          gTitle: '61-Test Automated Security Matrix (Waves 1–4)'
+        }
+      };
+
+      function applyLanguage(lang) {
+        const dict = I18N[lang] || I18N.vi;
+        document.documentElement.lang = lang;
+        document.getElementById('btn-lang-vi').setAttribute('aria-pressed', String(lang === 'vi'));
+        document.getElementById('btn-lang-en').setAttribute('aria-pressed', String(lang === 'en'));
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          const key = el.getAttribute('data-i18n');
+          if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+      }
+
+      document.getElementById('btn-lang-vi').addEventListener('click', function () { applyLanguage('vi'); });
+      document.getElementById('btn-lang-en').addEventListener('click', function () { applyLanguage('en'); });
+
+      /* ======================== TAB NAVIGATION ======================== */
+      const tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.prototype.slice.call(document.querySelectorAll('[role="tabpanel"]'));
+
+      function activateTab(tabEl) {
+        tabs.forEach(function (t) {
+          const isSelected = t === tabEl;
+          t.setAttribute('aria-selected', String(isSelected));
+          t.tabIndex = isSelected ? 0 : -1;
+        });
+        panels.forEach(function (p) {
+          p.hidden = p.id !== tabEl.getAttribute('aria-controls');
+        });
+      }
+
+      tabs.forEach(function (tab, idx) {
+        tab.addEventListener('click', function () { activateTab(tab); });
+        tab.addEventListener('keydown', function (ev) {
+          if (ev.key === 'ArrowRight') {
+            ev.preventDefault();
+            const next = tabs[(idx + 1) % tabs.length];
+            activateTab(next);
+            next.focus();
+          } else if (ev.key === 'ArrowLeft') {
+            ev.preventDefault();
+            const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+            activateTab(prev);
+            prev.focus();
+          }
+        });
+      });
+
+      /* ======================== CRYPTO UTILITIES (CSPRNG + SUBTLECRYPTO) ======================== */
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+
+      function randomBytes(len) {
+        const buf = new Uint8Array(len);
+        window.crypto.getRandomValues(buf);
+        return buf;
+      }
+
+      function bytesToHex(bytes) {
+        let out = '';
+        for (let i = 0; i < bytes.length; i++) {
+          out += bytes[i].toString(16).padStart(2, '0');
+        }
+        return out;
+      }
+
+      function bytesToBase64Url(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) {
+          bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+      }
+
+      function base64UrlToBytes(b64u) {
+        let b64 = b64u.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4 !== 0) { b64 += '='; }
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function encodeJsonBase64Url(obj) {
+        return bytesToBase64Url(encoder.encode(JSON.stringify(obj)));
+      }
+
+      function decodeJsonBase64Url(segment) {
+        return JSON.parse(decoder.decode(base64UrlToBytes(segment)));
+      }
+
+      async function sha256Hex(input) {
+        const data = typeof input === 'string' ? encoder.encode(input) : input;
+        const digest = await window.crypto.subtle.digest('SHA-256', data);
+        return bytesToHex(new Uint8Array(digest));
+      }
+
+      async function generateHmacKeyBundle() {
+        const raw = randomBytes(32);
+        const key = await window.crypto.subtle.importKey(
+          'raw',
+          raw,
+          { name: 'HMAC', hash: 'SHA-256' },
+          false,
+          ['sign', 'verify']
+        );
+        const fp = (await sha256Hex(raw)).slice(0, 16);
+        return { key: key, fingerprint: fp };
+      }
+
+      async function signJwtHs256(headerObj, payloadObj, keyObj) {
+        const hSeg = encodeJsonBase64Url(headerObj);
+        const pSeg = encodeJsonBase64Url(payloadObj);
+        const signingInput = hSeg + '.' + pSeg;
+        const sigBuf = await window.crypto.subtle.sign('HMAC', keyObj, encoder.encode(signingInput));
+        const sSeg = bytesToBase64Url(new Uint8Array(sigBuf));
+        return signingInput + '.' + sSeg;
+      }
+
+      function generateUuidV4() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        const b = randomBytes(16);
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        const h = bytesToHex(b);
+        return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+      }
+
+      function generateSixDigitOtp() {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return String(arr[0] % 1000000).padStart(6, '0');
+      }
+
+      function generateStrongRandomSecret() {
+        const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        const lower = 'abcdefghijkmnopqrstuvwxyz';
+        const digits = '23456789';
+        const syms = '!@#$%^&*';
+        const all = upper + lower + digits + syms;
+        const pick = function (charset) {
+          return charset[randomBytes(1)[0] % charset.length];
+        };
+        const chars = [pick(upper), pick(lower), pick(digits), pick(syms)];
+        for (let i = 0; i < 12; i++) {
+          chars.push(pick(all));
+        }
+        return chars.join('');
+      }
+
+      /* ======================== SAFE DOM HELPERS ======================== */
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) { node.className = className; }
+        if (text !== undefined && text !== null) { node.textContent = String(text); }
+        return node;
+      }
+
+      function nowTimeStr() {
+        return new Date().toTimeString().slice(0, 8);
+      }
+
+      /* ======================== TAB 1: LIVE WEBCRYPTO JWT & REFRESH ROTATION ======================== */
+      const cryptoState = {
+        currentKey: null,
+        previousKey: null,
+        userGeneration: 0,
+        activeJwt: '',
+        preRotationJwt: '',
+        expectedIss: 'spring-security-jwt-auth',
+        expectedAud: 'spring-security-jwt-clients',
+        refreshFamilyId: '',
+        refreshTable: [],
+        rt1Raw: '',
+        rt2Raw: '',
+        attackerJwt: ''
+      };
+
+      function appendCryptoLog(severity, testId, title, detail) {
+        const list = document.getElementById('crypto-log-list');
+        const entry = el('div', 'log-entry ' + severity);
+        const head = el('div', 'log-head');
+        const titleSpan = el('span', 'log-title', title);
+        const metaWrap = el('span', 'log-meta');
+        const badgeClass = severity === 'pass' ? 'badge-pass' : (severity === 'danger' ? 'badge-danger' : 'badge-warn');
+        metaWrap.appendChild(el('span', 'badge ' + badgeClass, testId));
+        metaWrap.appendChild(document.createTextNode(' ' + nowTimeStr()));
+        head.appendChild(titleSpan);
+        head.appendChild(metaWrap);
+        entry.appendChild(head);
+        entry.appendChild(el('div', 'log-detail', detail));
+        list.insertBefore(entry, list.firstChild);
+      }
+
+      function renderJwtDisplay(token) {
+        const container = document.getElementById('jwt-compact-display');
+        const parts = token.split('.');
+        container.replaceChildren();
+        if (parts.length === 3) {
+          container.appendChild(el('span', 'jwt-h', parts[0]));
+          container.appendChild(el('span', 'jwt-dot', '.'));
+          container.appendChild(el('span', 'jwt-p', parts[1]));
+          container.appendChild(el('span', 'jwt-dot', '.'));
+          container.appendChild(el('span', 'jwt-s', parts[2] || '<EMPTY_SIGNATURE>'));
+          try {
+            document.getElementById('jwt-header-json').textContent = JSON.stringify(decodeJsonBase64Url(parts[0]), null, 2);
+            document.getElementById('jwt-payload-json').textContent = JSON.stringify(decodeJsonBase64Url(parts[1]), null, 2);
+          } catch (e) {
+            document.getElementById('jwt-header-json').textContent = 'Malformed Base64URL header';
+            document.getElementById('jwt-payload-json').textContent = 'Malformed Base64URL payload';
+          }
+        } else {
+          container.textContent = token;
+        }
+      }
+
+      function updateCryptoKv() {
+        document.getElementById('kv-current-key').textContent = cryptoState.currentKey ? ('sha256:' + cryptoState.currentKey.fingerprint) : '...';
+        document.getElementById('kv-previous-key').textContent = cryptoState.previousKey ? ('sha256:' + cryptoState.previousKey.fingerprint) : 'NONE';
+        document.getElementById('kv-ug').textContent = String(cryptoState.userGeneration);
+      }
+
+      function renderRefreshTable() {
+        const tbody = document.getElementById('rf-table-body');
+        tbody.replaceChildren();
+        document.getElementById('rf-family-badge').textContent = 'Family: ' + (cryptoState.refreshFamilyId ? cryptoState.refreshFamilyId.slice(0, 8) : '-');
+        if (cryptoState.refreshTable.length === 0) {
+          const tr = el('tr');
+          const td = el('td', '', 'No refresh tokens issued yet. Click Step 1 to mint RT_1.');
+          td.colSpan = 5;
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        cryptoState.refreshTable.forEach(function (row) {
+          const tr = el('tr');
+          tr.appendChild(el('td', 'mono', row.label));
+          tr.appendChild(el('td', 'mono', row.hash.slice(0, 26) + '...'));
+          tr.appendChild(el('td', 'mono', row.familyId.slice(0, 8)));
+          const tdRev = el('td');
+          tdRev.appendChild(el('span', 'badge ' + (row.revoked ? 'badge-danger' : 'badge-pass'), row.revoked ? 'revoked=true' : 'revoked=false'));
+          tr.appendChild(tdRev);
+          tr.appendChild(el('td', '', row.note));
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function verifyJwtWithPolicy(token) {
+        if (!token || token.length > 4096) {
+          return { ok: false, http: 401, reason: 'Rejected: JWT empty or exceeds 4096-char DoS guard (PT-13).' };
+        }
+        const parts = token.split('.');
+        if (parts.length !== 3) {
+          return { ok: false, http: 401, reason: 'Rejected: Malformed compact JWS structure.' };
+        }
+        let header;
+        let payload;
+        try {
+          header = decodeJsonBase64Url(parts[0]);
+          payload = decodeJsonBase64Url(parts[1]);
+        } catch (err) {
+          return { ok: false, http: 401, reason: 'Rejected: Base64URL/JSON decoding error.' };
+        }
+        if (header.alg !== 'HS256') {
+          return { ok: false, http: 401, reason: 'Rejected: Algorithm pinning HS256 enforced (received alg="' + String(header.alg) + '").' };
+        }
+        if (!parts[2]) {
+          return { ok: false, http: 401, reason: 'Rejected: Missing cryptographic signature segment.' };
+        }
+
+        const signingInput = encoder.encode(parts[0] + '.' + parts[1]);
+        let sigBytes;
+        try {
+          sigBytes = base64UrlToBytes(parts[2]);
+        } catch (err) {
+          return { ok: false, http: 401, reason: 'Rejected: Malformed signature bytes.' };
+        }
+
+        let matchedKey = null;
+        const primaryOk = await window.crypto.subtle.verify('HMAC', cryptoState.currentKey.key, sigBytes, signingInput);
+        if (primaryOk) {
+          matchedKey = 'current (' + cryptoState.currentKey.fingerprint + ')';
+        } else if (cryptoState.previousKey) {
+          const fallbackOk = await window.crypto.subtle.verify('HMAC', cryptoState.previousKey.key, sigBytes, signingInput);
+          if (fallbackOk) {
+            matchedKey = 'previous (' + cryptoState.previousKey.fingerprint + ')';
+          }
+        }
+
+        if (!matchedKey) {
+          return { ok: false, http: 401, reason: 'Rejected: HMAC-SHA256 signature mismatch against current & previous signing keys.' };
+        }
+
+        if (payload.iss !== cryptoState.expectedIss) {
+          return { ok: false, http: 401, reason: 'Rejected: Wrong issuer claim iss="' + String(payload.iss) + '" (expected "' + cryptoState.expectedIss + '").' };
+        }
+        if (payload.aud !== cryptoState.expectedAud) {
+          return { ok: false, http: 401, reason: 'Rejected: Wrong audience claim aud="' + String(payload.aud) + '" (expected "' + cryptoState.expectedAud + '").' };
+        }
+        if (payload.token_type !== 'access') {
+          return { ok: false, http: 401, reason: 'Rejected: Token type confusion — token_type="' + String(payload.token_type) + '" is not "access".' };
+        }
+        if (!payload.jti || !payload.sub || typeof payload.exp !== 'number') {
+          return { ok: false, http: 401, reason: 'Rejected: Missing mandatory jti, sub, or exp claim.' };
+        }
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (payload.exp + 30 < nowSec) {
+          return { ok: false, http: 401, reason: 'Rejected: Access JWT expired beyond 30s clock skew.' };
+        }
+        if (typeof payload.ug !== 'number' || payload.ug < cryptoState.userGeneration) {
+          return {
+            ok: false,
+            http: 401,
+            reason: 'Rejected: TokenStore.ug generation mismatch (token ug=' + String(payload.ug) + ' < active ug=' + String(cryptoState.userGeneration) + ' — session revoked!).'
+          };
+        }
+
+        return {
+          ok: true,
+          http: 200,
+          keyUsed: matchedKey,
+          reason: 'Verified via SubtleCrypto HMAC-SHA256 using key=' + matchedKey + '; iss/aud/token_type="access"/ug=' + payload.ug + ' valid.'
+        };
+      }
+
+      async function mintAccessJwtForSubject(subject, kidLabel) {
+        const nowSec = Math.floor(Date.now() / 1000);
+        const header = { alg: 'HS256', typ: 'JWT', kid: kidLabel || 'current' };
+        const payload = {
+          jti: generateUuidV4(),
+          iss: cryptoState.expectedIss,
+          aud: cryptoState.expectedAud,
+          sub: subject,
+          token_type: 'access',
+          ug: cryptoState.userGeneration,
+          iat: nowSec,
+          exp: nowSec + 900
+        };
+        return signJwtHs256(header, payload, cryptoState.currentKey.key);
+      }
+
+      async function mintFreshSession(logTitle) {
+        const sub = (document.getElementById('jwt-subject').value || 'alice_dev').trim();
+        const jwt = await mintAccessJwtForSubject(sub, 'current');
+        cryptoState.activeJwt = jwt;
+        cryptoState.preRotationJwt = jwt;
+        renderJwtDisplay(jwt);
+
+        const rawRt = bytesToBase64Url(randomBytes(32));
+        const rtHash = await sha256Hex(rawRt);
+        const fam = generateUuidV4();
+        cryptoState.refreshFamilyId = fam;
+        cryptoState.rt1Raw = rawRt;
+        cryptoState.rt2Raw = '';
+        cryptoState.attackerJwt = '';
+        cryptoState.refreshTable = [{
+          label: 'RT_1',
+          raw: rawRt,
+          hash: rtHash,
+          familyId: fam,
+          revoked: false,
+          note: 'Active (User Login)'
+        }];
+        renderRefreshTable();
+        document.getElementById('kv-jwt-state').textContent = 'SIGNED (HS256)';
+        updateCryptoKv();
+        appendCryptoLog('pass', 'MINT 200', logTitle || 'Minted HS256 Access JWT + SHA-256 Refresh Token',
+          'sub=' + sub + ', ug=' + cryptoState.userGeneration + ', RT_1 stored as SHA-256 (' + rtHash.slice(0, 18) + '...)');
+      }
+
+      async function initCryptoEngine() {
+        cryptoState.currentKey = await generateHmacKeyBundle();
+        cryptoState.previousKey = null;
+        cryptoState.userGeneration = 0;
+        await mintFreshSession('Initialized WebCrypto HS256 Session');
+      }
+
+      document.getElementById('btn-mint-session').addEventListener('click', function () {
+        mintFreshSession('Minted New Access JWT & RT_1');
+      });
+
+      document.getElementById('btn-verify-valid').addEventListener('click', async function () {
+        renderJwtDisplay(cryptoState.activeJwt);
+        const res = await verifyJwtWithPolicy(cryptoState.activeJwt);
+        document.getElementById('kv-jwt-state').textContent = res.ok ? '200 ACCEPTED' : '401 REJECTED';
+        appendCryptoLog(res.ok ? 'pass' : 'danger', 'HTTP ' + res.http,
+          res.ok ? 'Legitimate HS256 JWT Verified' : 'Active JWT Rejected', res.reason);
+      });
+
+      document.getElementById('btn-rotate-key').addEventListener('click', async function () {
+        cryptoState.preRotationJwt = cryptoState.activeJwt;
+        cryptoState.previousKey = cryptoState.currentKey;
+        cryptoState.currentKey = await generateHmacKeyBundle();
+        updateCryptoKv();
+        const sub = (document.getElementById('jwt-subject').value || 'alice_dev').trim();
+        cryptoState.activeJwt = await mintAccessJwtForSubject(sub, 'current');
+        renderJwtDisplay(cryptoState.activeJwt);
+        appendCryptoLog('warn', 'KEY ROTATE', 'Zero-Downtime Signing Key Rotated (PT-11)',
+          'Moved previous=' + cryptoState.previousKey.fingerprint + ', generated new current=' + cryptoState.currentKey.fingerprint + '. Click "4. Verify Old JWT after Key Rotation" to prove dual-key acceptance!');
+      });
+
+      document.getElementById('btn-atk-algnone').addEventListener('click', async function () {
+        const sub = (document.getElementById('jwt-subject').value || 'alice_dev').trim();
+        const nowSec = Math.floor(Date.now() / 1000);
+        const forged = encodeJsonBase64Url({ alg: 'none', typ: 'JWT' }) + '.' + encodeJsonBase64Url({
+          jti: generateUuidV4(),
+          iss: cryptoState.expectedIss,
+          aud: cryptoState.expectedAud,
+          sub: 'admin',
+          token_type: 'access',
+          ug: cryptoState.userGeneration,
+          iat: nowSec,
+          exp: nowSec + 900
+        }) + '.';
+        renderJwtDisplay(forged);
+        const res = await verifyJwtWithPolicy(forged);
+        document.getElementById('kv-jwt-state').textContent = '401 DEFENDED';
+        appendCryptoLog('danger', 'PT-02 · 401', 'Attack Blocked: alg: none Unsigned Forgery',
+          'Attempted impersonation sub="admin" (orig ' + sub + '). ' + res.reason);
+      });
+
+      document.getElementById('btn-atk-tamper').addEventListener('click', async function () {
+        const parts = cryptoState.activeJwt.split('.');
+        const payload = decodeJsonBase64Url(parts[1]);
+        payload.sub = 'admin';
+        const tampered = parts[0] + '.' + encodeJsonBase64Url(payload) + '.' + parts[2];
+        renderJwtDisplay(tampered);
+        const res = await verifyJwtWithPolicy(tampered);
+        document.getElementById('kv-jwt-state').textContent = '401 DEFENDED';
+        appendCryptoLog('danger', 'PT-05 · 401', 'Attack Blocked: Payload sub="admin" Tampering', res.reason);
+      });
+
+      async function runClaimConfusionAttack(mode) {
+        const nowSec = Math.floor(Date.now() / 1000);
+        const payload = {
+          jti: generateUuidV4(),
+          iss: mode === 'iss' ? 'rogue-issuer.evil' : cryptoState.expectedIss,
+          aud: mode === 'aud' ? 'other-service-clients' : cryptoState.expectedAud,
+          sub: (document.getElementById('jwt-subject').value || 'alice_dev').trim(),
+          token_type: mode === 'type' ? 'refresh' : 'access',
+          ug: cryptoState.userGeneration,
+          iat: nowSec,
+          exp: nowSec + 900
+        };
+        const signedRogue = await signJwtHs256({ alg: 'HS256', typ: 'JWT', kid: 'current' }, payload, cryptoState.currentKey.key);
+        renderJwtDisplay(signedRogue);
+        const res = await verifyJwtWithPolicy(signedRogue);
+        const tag = mode === 'iss' ? 'PT-08 · 401' : (mode === 'aud' ? 'PT-09 · 401' : 'PT-10 · 401');
+        document.getElementById('kv-jwt-state').textContent = '401 DEFENDED';
+        appendCryptoLog('danger', tag, 'Attack Blocked: Signed Token Claim Confusion (' + mode + ')',
+          'Signature was valid HS256, but strict claim pinning rejected it: ' + res.reason);
+      }
+
+      document.getElementById('btn-atk-iss').addEventListener('click', function () { runClaimConfusionAttack('iss'); });
+      document.getElementById('btn-atk-aud').addEventListener('click', function () { runClaimConfusionAttack('aud'); });
+      document.getElementById('btn-atk-type').addEventListener('click', function () { runClaimConfusionAttack('type'); });
+
+      document.getElementById('btn-atk-dualkey').addEventListener('click', async function () {
+        if (!cryptoState.previousKey) {
+          cryptoState.preRotationJwt = cryptoState.activeJwt;
+          cryptoState.previousKey = cryptoState.currentKey;
+          cryptoState.currentKey = await generateHmacKeyBundle();
+          updateCryptoKv();
+        }
+        renderJwtDisplay(cryptoState.preRotationJwt);
+        const oldRes = await verifyJwtWithPolicy(cryptoState.preRotationJwt);
+        const sub = (document.getElementById('jwt-subject').value || 'alice_dev').trim();
+        const newJwt = await mintAccessJwtForSubject(sub, 'current');
+        cryptoState.activeJwt = newJwt;
+        const newRes = await verifyJwtWithPolicy(newJwt);
+        document.getElementById('kv-jwt-state').textContent = '200 DUAL-KEY OK';
+        appendCryptoLog('pass', 'PT-11 · 200', 'Zero-Downtime Dual-Key Rotation Verified',
+          'Old JWT -> ' + (oldRes.ok ? 'ACCEPTED via ' + oldRes.keyUsed : 'FAILED') + ' | New JWT -> ' + (newRes.ok ? 'ACCEPTED via ' + newRes.keyUsed : 'FAILED'));
+      });
+
+      /* Refresh Token Replay Family Revocation */
+      async function rfStep1Login() {
+        await mintFreshSession('Step 1 (User Login): Issued RT_1 & Access JWT_1');
+      }
+
+      async function rfStep2AttackerRotate() {
+        const rt1 = cryptoState.refreshTable.find(function (r) { return r.label === 'RT_1'; });
+        if (!rt1) {
+          await rfStep1Login();
+        }
+        const activeRt1 = cryptoState.refreshTable.find(function (r) { return r.label === 'RT_1'; });
+        if (activeRt1.revoked) {
+          appendCryptoLog('warn', 'STEP 2', 'RT_1 already consumed/revoked', 'Click Step 1 to start a fresh Refresh Token family.');
+          return;
+        }
+        activeRt1.revoked = true;
+        activeRt1.note = 'Consumed by Attacker (markRevokedIfActive=1)';
+        const rawRt2 = bytesToBase64Url(randomBytes(32));
+        const rt2Hash = await sha256Hex(rawRt2);
+        cryptoState.rt2Raw = rawRt2;
+        cryptoState.refreshTable.push({
+          label: 'RT_2',
+          raw: rawRt2,
+          hash: rt2Hash,
+          familyId: cryptoState.refreshFamilyId,
+          revoked: false,
+          note: 'Active (Held by Attacker)'
+        });
+        const sub = (document.getElementById('jwt-subject').value || 'alice_dev').trim();
+        cryptoState.attackerJwt = await mintAccessJwtForSubject(sub, 'current');
+        renderRefreshTable();
+        appendCryptoLog('warn', 'PT-14 · 200', 'Step 2 (Attacker Rotates RT_1 -> RT_2)',
+          'Atomic SQL flipped RT_1 revoked=true and issued RT_2 (' + rt2Hash.slice(0, 16) + '...) + Attacker Access JWT_2 (ug=' + cryptoState.userGeneration + ').');
+      }
+
+      async function rfStep3VictimReplay() {
+        const rt1 = cryptoState.refreshTable.find(function (r) { return r.label === 'RT_1'; });
+        if (!rt1 || !rt1.revoked) {
+          appendCryptoLog('warn', 'STEP 3', 'Run Step 1 and Step 2 first', 'RT_1 must be consumed before replaying it.');
+          return;
+        }
+        cryptoState.refreshTable.forEach(function (r) {
+          r.revoked = true;
+          r.note = 'FAMILY REVOKED (Reuse Detected!)';
+        });
+        cryptoState.userGeneration += 1;
+        updateCryptoKv();
+        renderRefreshTable();
+        document.getElementById('kv-jwt-state').textContent = 'FAMILY REVOKED';
+        appendCryptoLog('danger', 'PT-15 / W1-JWT-01 · 403', 'Step 3 (Victim Replays Consumed RT_1 -> FAMILY REVOKED!)',
+          'REFRESH_TOKEN_REUSE_DETECTED on family=' + cryptoState.refreshFamilyId.slice(0, 8) + ': revokeAllActiveByAccountId marked ALL tokens revoked=true & incremented TokenStore.ug -> ' + cryptoState.userGeneration + '!');
+      }
+
+      async function rfStep4VerifyAttackerKilled() {
+        if (!cryptoState.attackerJwt) {
+          appendCryptoLog('warn', 'STEP 4', 'No attacker session yet', 'Run Steps 1 -> 2 -> 3 (or Run Full Replay Chain).');
+          return;
+        }
+        renderJwtDisplay(cryptoState.attackerJwt);
+        const jwtCheck = await verifyJwtWithPolicy(cryptoState.attackerJwt);
+        const rt2 = cryptoState.refreshTable.find(function (r) { return r.label === 'RT_2'; });
+        const rt2Killed = rt2 && rt2.revoked;
+        appendCryptoLog(!jwtCheck.ok && rt2Killed ? 'pass' : 'warn', 'W1-JWT-01 VERIFIED',
+          'Step 4: Attacker Access JWT_2 & RT_2 Post-Revocation Check',
+          'Attacker JWT_2 -> HTTP ' + jwtCheck.http + ' (' + jwtCheck.reason + ') | Attacker RT_2 -> ' + (rt2Killed ? 'HTTP 403 (revoked=true in DB)' : 'Still Active'));
+      }
+
+      document.getElementById('btn-rf-step1').addEventListener('click', rfStep1Login);
+      document.getElementById('btn-rf-step2').addEventListener('click', rfStep2AttackerRotate);
+      document.getElementById('btn-rf-step3').addEventListener('click', rfStep3VictimReplay);
+      document.getElementById('btn-rf-step4').addEventListener('click', rfStep4VerifyAttackerKilled);
+      document.getElementById('btn-rf-auto').addEventListener('click', async function () {
+        await rfStep1Login();
+        await rfStep2AttackerRotate();
+        await rfStep3VictimReplay();
+        await rfStep4VerifyAttackerKilled();
+      });
+
+      document.getElementById('btn-clear-crypto-log').addEventListener('click', function () {
+        document.getElementById('crypto-log-list').replaceChildren();
+      });
+
+      /* ======================== TAB 2: OTP, LOCKOUT, TIMING & ANTI-IDOR ======================== */
+      const otpState = {
+        code: '',
+        purpose: 'VERIFY_ACCOUNT',
+        attempts: 0,
+        maxAttempts: 5,
+        active: true,
+        expired: false,
+        verified: false
+      };
+
+      function renderOtpUi(msg, tone) {
+        document.getElementById('otp-current-code').textContent = otpState.code;
+        document.getElementById('otp-purpose').textContent = otpState.purpose;
+        document.getElementById('otp-attempts').textContent = otpState.attempts + ' / ' + otpState.maxAttempts;
+        document.getElementById('otp-verified').textContent = String(otpState.verified);
+
+        const badge = document.getElementById('otp-active-badge');
+        badge.textContent = otpState.active ? 'active=true' : 'active=false';
+        badge.className = 'badge ' + (otpState.active ? 'badge-pass' : 'badge-danger');
+
+        const pct = Math.min(100, (otpState.attempts / otpState.maxAttempts) * 100);
+        const meter = document.getElementById('otp-meter');
+        meter.style.width = pct + '%';
+        meter.className = 'meter-fill ' + (otpState.attempts >= 5 ? 'danger' : (otpState.attempts >= 3 ? 'warn' : ''));
+
+        if (msg) {
+          const box = document.getElementById('otp-result-box');
+          box.className = 'callout ' + (tone || '');
+          box.textContent = msg;
+        }
+      }
+
+      function regenOtp() {
+        otpState.code = generateSixDigitOtp();
+        otpState.purpose = 'VERIFY_ACCOUNT';
+        otpState.attempts = 0;
+        otpState.active = true;
+        otpState.expired = false;
+        otpState.verified = false;
+        document.getElementById('otp-input').value = '';
+        renderOtpUi('Đã cấp mã OTP CSPRNG 6 chữ số mới (purpose=VERIFY_ACCOUNT, expiresAt=+10m, attemptCount=0, active=true).', 'pass');
+      }
+
+      function evaluateOtpSubmission(submitted, endpointPurpose) {
+        if (!otpState.active) {
+          renderOtpUi('HTTP 400 Bad Request — OTP is inactive (deactivated after 5 failed attempts or already consumed). Request a new OTP.', 'danger');
+          return;
+        }
+        if (endpointPurpose !== otpState.purpose) {
+          renderOtpUi('HTTP 400 Bad Request [PT-24 Cross-Purpose Blocked] — Active OTP is bound to ' + otpState.purpose + ', cannot be used on ' + endpointPurpose + '!', 'danger');
+          return;
+        }
+        if (otpState.expired) {
+          otpState.active = false;
+          renderOtpUi('HTTP 400 Bad Request [W1-BRUTE-02 Expired] — OTP has expired -> DB updated active=false, Account.verified remains false.', 'danger');
+          return;
+        }
+        if (submitted === otpState.code) {
+          otpState.active = false;
+          otpState.verified = true;
+          renderOtpUi('HTTP 200 OK — Constant-time MessageDigest.isEqual matched! Account.verified=true, OTP consumed (active=false).', 'pass');
+          return;
+        }
+        otpState.attempts += 1;
+        if (otpState.attempts >= otpState.maxAttempts) {
+          otpState.active = false;
+          renderOtpUi('HTTP 400 Bad Request [PT-22 / W1-BRUTE-02 LOCKED] — Attempt #5 failed! Verifications.active permanently flipped to false & OTP_BRUTEFORCE_LOCKED audited.', 'danger');
+        } else {
+          renderOtpUi('HTTP 400 Bad Request — Invalid OTP (attemptCount=' + otpState.attempts + '/5 persisted in DB).', 'warn');
+        }
+      }
+
+      document.getElementById('btn-otp-submit').addEventListener('click', function () {
+        const val = document.getElementById('otp-input').value.trim();
+        const ep = document.getElementById('otp-endpoint').value;
+        evaluateOtpSubmission(val, ep);
+      });
+
+      document.getElementById('btn-otp-wrong').addEventListener('click', function () {
+        const wrong = otpState.code === '000000' ? '111111' : '000000';
+        evaluateOtpSubmission(wrong, 'VERIFY_ACCOUNT');
+      });
+
+      document.getElementById('btn-otp-burst').addEventListener('click', function () {
+        regenOtp();
+        const wrong = otpState.code === '999999' ? '888888' : '999999';
+        for (let i = 0; i < 5; i++) {
+          evaluateOtpSubmission(wrong, 'VERIFY_ACCOUNT');
+        }
+      });
+
+      document.getElementById('btn-otp-cross').addEventListener('click', function () {
+        if (!otpState.active) { regenOtp(); }
+        evaluateOtpSubmission(otpState.code, 'RESET_PASSWORD');
+      });
+
+      document.getElementById('btn-otp-expire').addEventListener('click', function () {
+        if (!otpState.active) { regenOtp(); }
+        otpState.expired = true;
+        evaluateOtpSubmission(otpState.code, 'VERIFY_ACCOUNT');
+      });
+
+      document.getElementById('btn-otp-regen').addEventListener('click', regenOtp);
+
+      /* 2B: Login Lockout */
+      const lockState = { failures: 0, maxFailures: 5, locked: false, retryAfter: 0 };
+
+      function renderLockUi(msg, tone) {
+        document.getElementById('lock-failures').textContent = lockState.failures + ' / ' + lockState.maxFailures;
+        document.getElementById('lock-http').textContent = lockState.locked ? '429 Too Many Requests' : (lockState.failures > 0 ? '401 Unauthorized' : '200 OK');
+        document.getElementById('lock-retry').textContent = lockState.locked ? (lockState.retryAfter + 's') : '-';
+        document.getElementById('lock-db-status').textContent = '1 (ACTIVE)';
+
+        const badge = document.getElementById('lock-status-badge');
+        badge.textContent = lockState.locked ? 'LOCKED (429)' : 'ALLOWED';
+        badge.className = 'badge ' + (lockState.locked ? 'badge-danger' : 'badge-pass');
+
+        const meter = document.getElementById('lock-meter');
+        meter.style.width = Math.min(100, (lockState.failures / lockState.maxFailures) * 100) + '%';
+        meter.className = 'meter-fill ' + (lockState.locked ? 'danger' : (lockState.failures >= 3 ? 'warn' : ''));
+
+        if (msg) {
+          const box = document.getElementById('lock-result-box');
+          box.className = 'callout ' + (tone || '');
+          box.textContent = msg;
+        }
+      }
+
+      function triggerLoginFailure() {
+        if (lockState.locked || lockState.failures >= lockState.maxFailures) {
+          lockState.locked = true;
+          lockState.retryAfter = 900;
+          renderLockUi('HTTP 429 Too Many Requests · Retry-After: 900 · Cache-Control: no-store · AUTH_LOGIN_LOCKED audited. DB Account.status remains 1 (not corrupted).', 'danger');
+          return;
+        }
+        lockState.failures += 1;
+        renderLockUi('HTTP 401 Invalid credentials. Failure ' + lockState.failures + '/5 recorded in RateLimitService (Account.status=1).', 'warn');
+      }
+
+      document.getElementById('btn-login-fail').addEventListener('click', triggerLoginFailure);
+      document.getElementById('btn-login-6x').addEventListener('click', function () {
+        lockState.failures = 0;
+        lockState.locked = false;
+        for (let i = 0; i < 6; i++) { triggerLoginFailure(); }
+      });
+
+      document.getElementById('btn-login-xff').addEventListener('click', function () {
+        const spoofIp = '203.0.113.' + (10 + (randomBytes(1)[0] % 200));
+        renderLockUi('HTTP 429 Too Many Requests [PT-28] — Submitted spoofed header X-Forwarded-For: ' + spoofIp + '. Ignored because TRUST_FORWARDED_HEADERS=false; rate bucket enforced on real remoteAddr!', 'danger');
+      });
+
+      document.getElementById('btn-login-recover').addEventListener('click', function () {
+        lockState.failures = 0;
+        lockState.locked = false;
+        lockState.retryAfter = 0;
+        renderLockUi('HTTP 200 OK [W1-BRUTE-01] — OTP password reset cleared temporary login lockout & rotated BCrypt hash while DB Account.status stayed 1 throughout.', 'pass');
+      });
+
+      /* 2C: Timing-Equalized Dummy BCrypt */
+      function addEnumRow(scenario, bcryptType) {
+        const tbody = document.getElementById('enum-table-body');
+        const jitter = 82 + (randomBytes(1)[0] % 14);
+        const tr = el('tr');
+        tr.appendChild(el('td', '', scenario));
+        const tdHttp = el('td');
+        tdHttp.appendChild(el('span', 'badge badge-danger', '401 Invalid credentials.'));
+        tr.appendChild(tdHttp);
+        tr.appendChild(el('td', 'mono', bcryptType));
+        tr.appendChild(el('td', 'mono', jitter + ' ms'));
+        tbody.insertBefore(tr, tbody.firstChild);
+        while (tbody.children.length > 6) {
+          tbody.removeChild(tbody.lastChild);
+        }
+      }
+
+      document.getElementById('btn-enum-existing').addEventListener('click', function () {
+        addEnumRow('Existing Account (Wrong Password)', 'encoder.matches(pw, realHash)');
+      });
+      document.getElementById('btn-enum-locked').addEventListener('click', function () {
+        addEnumRow('Admin-Locked Account (Wrong Password)', 'Password-first check -> realHash');
+      });
+      document.getElementById('btn-enum-unverified').addEventListener('click', function () {
+        addEnumRow('Unverified Account (Wrong Password)', 'Password-first check -> realHash');
+      });
+      document.getElementById('btn-enum-ghost').addEventListener('click', function () {
+        addEnumRow('Non-Existent Username/Email', 'encoder.matches(pw, dummyPasswordHash)');
+      });
+
+      /* 2D: Anti-IDOR & RBAC */
+      function runIdorSimulation() {
+        const target = document.getElementById('idor-target').value;
+        const out = document.getElementById('idor-audit-output');
+        const hashEl = document.getElementById('idor-victim-hash');
+        const badge = document.getElementById('idor-badge');
+        const ts = new Date().toISOString();
+
+        if (target !== 'user_alice') {
+          hashEl.textContent = 'UNCHANGED (BYTE-FOR-BYTE)';
+          badge.textContent = '403 IDOR BLOCKED';
+          badge.className = 'badge badge-danger';
+          out.textContent =
+            'HTTP/1.1 403 Forbidden\n' +
+            'Response: {"message": "Access denied: cannot change password for another account."}\n\n' +
+            '[SECURITY_AUDIT] ts=' + ts + '\n' +
+            '  event=IDOR_ATTEMPT_BLOCKED\n' +
+            '  actor=user_alice\n' +
+            '  detail="Cross-account password change blocked for target=' + target + '"\n' +
+            '  dbVerification="' + target + ' BCrypt hash unmodified"';
+        } else {
+          hashEl.textContent = 'SELF UPDATED (OK)';
+          badge.textContent = '200 SELF ALLOWED';
+          badge.className = 'badge badge-pass';
+          out.textContent =
+            'HTTP/1.1 200 OK\n' +
+            'Response: {"message": "Password changed successfully."}\n\n' +
+            '[SECURITY_AUDIT] ts=' + ts + '\n' +
+            '  event=PASSWORD_CHANGED\n' +
+            '  actor=user_alice\n' +
+            '  detail="All prior RefreshTokens deleted & TokenStore.ug incremented (PT-19)"';
+        }
+      }
+
+      document.getElementById('btn-idor-test').addEventListener('click', runIdorSimulation);
+      document.getElementById('btn-rbac-test').addEventListener('click', function () {
+        const out = document.getElementById('idor-audit-output');
+        const badge = document.getElementById('idor-badge');
+        badge.textContent = '403 RBAC ENFORCED';
+        badge.className = 'badge badge-danger';
+        out.textContent =
+          'GET /api/accounts/get/all (Authorization: Bearer <ROLE_USER_JWT>)\n' +
+          'HTTP/1.1 403 Forbidden\n' +
+          'Guard: @PreAuthorize("hasRole(\'ADMIN\')") [PT-31]\n' +
+          'Protected Admin Endpoints (5/5 locked):\n' +
+          '  1. GET /api/auth/getAll\n' +
+          '  2. GET /api/auth/{email}\n' +
+          '  3. GET /api/accounts/get/all\n' +
+          '  4. GET /api/accountRole/get/all\n' +
+          '  5. GET /api/verifications/get/all';
+      });
+
+      /* ======================== TAB 3: LIVE SPRING BOOT BACKEND PROBE ======================== */
+      const probeState = {
+        username: '',
+        email: '',
+        ephemeralPassword: '',
+        otp: '',
+        jwt: '',
+        refreshToken: ''
+      };
+
+      function getBaseUrl() {
+        return (document.getElementById('probe-base-url').value || 'http://localhost:8081').trim().replace(/\/+$/, '');
+      }
+
+      function addProbeRow(step, reqDesc, expected, actual, latencyMs, verdict, tone) {
+        const tbody = document.getElementById('probe-results-body');
+        const tr = el('tr');
+        tr.appendChild(el('td', 'mono', step));
+        tr.appendChild(el('td', 'mono', reqDesc));
+        tr.appendChild(el('td', 'mono', expected));
+        tr.appendChild(el('td', 'mono', actual));
+        tr.appendChild(el('td', 'mono', latencyMs !== null ? (latencyMs + ' ms') : '-'));
+        const tdV = el('td');
+        tdV.appendChild(el('span', 'badge ' + tone, verdict));
+        tr.appendChild(tdV);
+        tbody.appendChild(tr);
+      }
+
+      function redactSensitivePreview(obj) {
+        if (!obj || typeof obj !== 'object') { return String(obj); }
+        const clone = Object.assign({}, obj);
+        if (typeof clone.token === 'string') { clone.token = clone.token.slice(0, 22) + '...<redacted>'; }
+        if (typeof clone.accessToken === 'string') { clone.accessToken = clone.accessToken.slice(0, 22) + '...<redacted>'; }
+        if (typeof clone.refreshToken === 'string') { clone.refreshToken = clone.refreshToken.slice(0, 12) + '...<redacted>'; }
+        return JSON.stringify(clone, null, 2);
+      }
+
+      async function probeFetch(path, options) {
+        const url = getBaseUrl() + path;
+        const start = performance.now();
+        try {
+          const resp = await fetch(url, options || {});
+          const ms = Math.round(performance.now() - start);
+          const text = await resp.text();
+          let json = null;
+          try { json = JSON.parse(text); } catch (e) { json = null; }
+
+          const interestingHeaders = [
+            'content-type', 'cache-control', 'content-security-policy',
+            'strict-transport-security', 'x-frame-options', 'x-content-type-options',
+            'referrer-policy', 'permissions-policy', 'retry-after'
+          ];
+          const hdrLines = ['URL: ' + url, 'Status: ' + resp.status + ' (' + ms + ' ms)', '--- Exposed Response Headers ---'];
+          interestingHeaders.forEach(function (h) {
+            const val = resp.headers.get(h);
+            hdrLines.push(h + ': ' + (val !== null ? val : '(not exposed to JS or absent)'));
+          });
+          document.getElementById('probe-headers-output').textContent = hdrLines.join('\n');
+          document.getElementById('probe-raw-output').textContent = json ? redactSensitivePreview(json) : text.slice(0, 600);
+          document.getElementById('probe-conn-badge').textContent = 'CONNECTED';
+          document.getElementById('probe-conn-badge').className = 'badge badge-pass';
+          return { ok: true, status: resp.status, ms: ms, json: json, text: text };
+        } catch (err) {
+          const ms = Math.round(performance.now() - start);
+          document.getElementById('probe-conn-badge').textContent = 'UNREACHABLE / CORS';
+          document.getElementById('probe-conn-badge').className = 'badge badge-danger';
+          document.getElementById('probe-raw-output').textContent =
+            'Network or CORS error connecting to ' + url + '\nError: ' + String(err.message || err) +
+            '\n\nChecklist:\n1. Ensure Spring Boot is running on ' + getBaseUrl() +
+            '\n2. Set CORS_ALLOWED_ORIGINS to include ' + window.location.origin +
+            '\n3. If testing from https://*.github.io against http://localhost, allow local network access or open docs/index.html locally.';
+          return { ok: false, status: 'NET_ERR', ms: ms, error: String(err.message || err) };
+        }
+      }
+
+      function ensureEphemeralProbeIdentity() {
+        if (!probeState.username) {
+          const suffix = bytesToHex(randomBytes(4));
+          probeState.username = 'labprobe_' + suffix;
+          probeState.email = probeState.username + '@example.test';
+          probeState.ephemeralPassword = generateStrongRandomSecret();
+          document.getElementById('probe-user').textContent = probeState.username;
+        }
+      }
+
+      async function probeStepHealthAndDocs() {
+        const r1 = await probeFetch('/actuator/health', { method: 'GET' });
+        addProbeRow('1a', 'GET /actuator/health', '200', String(r1.status), r1.ms, r1.status === 200 ? 'PASS' : 'FAIL/NET', r1.status === 200 ? 'badge-pass' : 'badge-danger');
+        if (!r1.ok) { return false; }
+
+        const r2 = await probeFetch('/v3/api-docs', { method: 'GET' });
+        const docsOk = r2.status === 200 || r2.status === 404 || r2.status === 401;
+        addProbeRow('1b', 'GET /v3/api-docs', '200 (dev) / 401|404 (prod)', String(r2.status), r2.ms, docsOk ? 'PASS' : 'CHECK', docsOk ? 'badge-pass' : 'badge-warn');
+        return true;
+      }
+
+      async function probeStepSignupVerifySignin() {
+        ensureEphemeralProbeIdentity();
+        const rSign = await probeFetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: probeState.username,
+            email: probeState.email,
+            password: probeState.ephemeralPassword,
+            fullname: 'Security Lab Probe'
+          })
+        });
+        addProbeRow('2a', 'POST /api/auth/signup', '200', String(rSign.status), rSign.ms, rSign.status === 200 ? 'PASS' : 'FAIL', rSign.status === 200 ? 'badge-pass' : 'badge-danger');
+        if (rSign.status !== 200) { return false; }
+
+        const manualOtp = document.getElementById('probe-manual-otp').value.trim();
+        const capturedOtp = (rSign.json && rSign.json.otp) ? String(rSign.json.otp) : manualOtp;
+        probeState.otp = capturedOtp;
+        if (capturedOtp) {
+          document.getElementById('probe-manual-otp').value = capturedOtp;
+          const rVer = await probeFetch('/api/auth/verify-account', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: probeState.username, otp: capturedOtp })
+          });
+          addProbeRow('2b', 'POST /api/auth/verify-account', '200', String(rVer.status), rVer.ms, rVer.status === 200 ? 'PASS' : 'FAIL', rVer.status === 200 ? 'badge-pass' : 'badge-danger');
+        } else {
+          addProbeRow('2b', 'POST /api/auth/verify-account', 'OTP needed', 'SKIPPED', 0, 'ENTER OTP', 'badge-warn');
+        }
+
+        const rIn = await probeFetch('/api/auth/signin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: probeState.username, password: probeState.ephemeralPassword })
+        });
+        if (rIn.status === 200 && rIn.json && rIn.json.token) {
+          probeState.jwt = rIn.json.token;
+          probeState.refreshToken = rIn.json.refreshToken || '';
+          document.getElementById('probe-jwt-preview').textContent = probeState.jwt.slice(0, 20) + '...';
+        }
+        addProbeRow('2c', 'POST /api/auth/signin', '200 + Bearer JWT', String(rIn.status), rIn.ms, rIn.status === 200 ? 'PASS' : 'FAIL', rIn.status === 200 ? 'badge-pass' : 'badge-danger');
+        return rIn.status === 200;
+      }
+
+      async function probeStepAuthz() {
+        if (!probeState.jwt) {
+          addProbeRow('3', 'AuthZ Checks', 'JWT required', 'NO_JWT', 0, 'RUN STEP 2', 'badge-warn');
+          return false;
+        }
+        const authHdr = { Authorization: 'Bearer ' + probeState.jwt };
+        const rMe = await probeFetch('/users/me', { method: 'GET', headers: authHdr });
+        addProbeRow('3a', 'GET /users/me', '200', String(rMe.status), rMe.ms, rMe.status === 200 ? 'PASS' : 'FAIL', rMe.status === 200 ? 'badge-pass' : 'badge-danger');
+
+        const rAdmin = await probeFetch('/api/accounts/get/all', { method: 'GET', headers: authHdr });
+        addProbeRow('3b', 'GET /api/accounts/get/all (ROLE_USER)', '403 Forbidden', String(rAdmin.status), rAdmin.ms, rAdmin.status === 403 ? 'DEFENDED' : 'CHECK', rAdmin.status === 403 ? 'badge-pass' : 'badge-danger');
+        return true;
+      }
+
+      async function probeStepRefreshAndLogout() {
+        if (!probeState.refreshToken || !probeState.jwt) {
+          addProbeRow('4', 'Refresh & Logout', 'Session required', 'NO_SESSION', 0, 'RUN STEP 2', 'badge-warn');
+          return false;
+        }
+        const oldRt = probeState.refreshToken;
+        const rRef = await probeFetch('/api/auth/refreshtoken', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: oldRt })
+        });
+        const rotated = rRef.status === 200 && rRef.json && rRef.json.refreshToken && rRef.json.refreshToken !== oldRt;
+        if (rRef.status === 200 && rRef.json && rRef.json.accessToken) {
+          probeState.jwt = rRef.json.accessToken;
+          probeState.refreshToken = rRef.json.refreshToken || oldRt;
+        }
+        addProbeRow('4a', 'POST /api/auth/refreshtoken', '200 + Rotated RT', String(rRef.status), rRef.ms, rotated ? 'PASS' : 'CHECK', rotated ? 'badge-pass' : 'badge-warn');
+
+        const rOut = await probeFetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + probeState.jwt }
+        });
+        addProbeRow('4b', 'POST /api/auth/logout', '200', String(rOut.status), rOut.ms, rOut.status === 200 ? 'PASS' : 'FAIL', rOut.status === 200 ? 'badge-pass' : 'badge-danger');
+
+        const rRevoked = await probeFetch('/users/me', {
+          method: 'GET',
+          headers: { Authorization: 'Bearer ' + probeState.jwt }
+        });
+        addProbeRow('4c', 'GET /users/me (Post-Logout JWT)', '401 Unauthorized', String(rRevoked.status), rRevoked.ms, rRevoked.status === 401 ? 'REVOKED' : 'CHECK', rRevoked.status === 401 ? 'badge-pass' : 'badge-danger');
+        return true;
+      }
+
+      document.getElementById('btn-probe-reset').addEventListener('click', function () {
+        probeState.username = '';
+        probeState.email = '';
+        probeState.ephemeralPassword = '';
+        probeState.otp = '';
+        probeState.jwt = '';
+        probeState.refreshToken = '';
+        document.getElementById('probe-user').textContent = '-';
+        document.getElementById('probe-jwt-preview').textContent = '-';
+        document.getElementById('probe-manual-otp').value = '';
+        document.getElementById('probe-results-body').replaceChildren();
+        document.getElementById('probe-headers-output').textContent = 'Ready to probe live Spring Boot backend.';
+        document.getElementById('probe-raw-output').textContent = 'No response captured yet.';
+        document.getElementById('probe-conn-badge').textContent = 'STANDBY';
+        document.getElementById('probe-conn-badge').className = 'badge badge-info';
+      });
+
+      document.getElementById('btn-probe-health').addEventListener('click', probeStepHealthAndDocs);
+      document.getElementById('btn-probe-signup').addEventListener('click', probeStepSignupVerifySignin);
+      document.getElementById('btn-probe-authz').addEventListener('click', probeStepAuthz);
+      document.getElementById('btn-probe-lifecycle').addEventListener('click', probeStepRefreshAndLogout);
+      document.getElementById('btn-probe-full').addEventListener('click', async function () {
+        document.getElementById('probe-results-body').replaceChildren();
+        probeState.username = '';
+        const ok1 = await probeStepHealthAndDocs();
+        if (!ok1) { return; }
+        const ok2 = await probeStepSignupVerifySignin();
+        if (!ok2) { return; }
+        await probeStepAuthz();
+        await probeStepRefreshAndLogout();
+      });
+
+      /* ======================== TAB 4: 61-TEST SECURITY MATRIX ======================== */
+      const TESTS_61 = [
+        { id: 'PT-01', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Protected endpoints reject missing, empty, or malformed Authorization headers with 401' },
+        { id: 'PT-02', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'JWT alg: none unsigned token forgery strictly rejected' },
+        { id: 'PT-03', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'JWT algorithm confusion / non-HS256 header (HS512) strictly rejected' },
+        { id: 'PT-04', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'JWT signed with attacker-controlled HS256 secret rejected' },
+        { id: 'PT-05', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Tampering JWT payload subject (user -> admin) invalidates signature (401)' },
+        { id: 'PT-06', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Expired JWT beyond allowed 30s clock skew rejected' },
+        { id: 'PT-07', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Signed JWT missing mandatory exp claim rejected' },
+        { id: 'PT-08', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Signed JWT with wrong issuer (iss) rejected' },
+        { id: 'PT-09', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Signed JWT with wrong audience (aud) rejected' },
+        { id: 'PT-10', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Token type confusion (refresh token or token_type=refresh) rejected as Bearer JWT' },
+        { id: 'PT-11', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Zero-downtime dual-key JWT rotation accepts previous & active signing keys' },
+        { id: 'PT-12', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Production fail-closed secret validation rejects weak (<32 byte) or missing secrets' },
+        { id: 'PT-13', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Oversized JWT header (>4096 chars) rejected cleanly with 401 without DoS/500' },
+        { id: 'PT-14', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Refresh token stored as SHA-256 hash in DB (never plaintext) and rotates on refresh' },
+        { id: 'PT-15', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Replaying consumed refresh token triggers family reuse detection & revokes ALL sessions' },
+        { id: 'PT-16', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Invalid refresh token error response never leaks submitted token value' },
+        { id: 'PT-17', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Concurrent 6-thread refresh race allows at most 1 success and 0 HTTP 500 errors' },
+        { id: 'PT-18', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Locking an account immediately blocks both JWT access and RefreshToken renewal' },
+        { id: 'PT-19', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Changing password immediately invalidates all prior Access JWTs and Refresh Tokens' },
+        { id: 'PT-20', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Resetting password via OTP immediately invalidates all prior JWTs and Refresh Tokens' },
+        { id: 'PT-21', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Logout revokes caller Access JWT (JTI) and active Refresh Token' },
+        { id: 'PT-22', wave: 'PT', suite: 'SecurityPenetrationTest', desc: '5 wrong OTP attempts on /verify-account permanently deactivate OTP' },
+        { id: 'PT-23', wave: 'PT', suite: 'SecurityPenetrationTest', desc: '5 wrong OTP attempts on /reset-password permanently deactivate reset OTP' },
+        { id: 'PT-24', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Cross-purpose OTP confusion blocked (VERIFY_ACCOUNT vs RESET_PASSWORD)' },
+        { id: 'PT-25', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Signin checks password before lock/verification flags to block status oracle enumeration' },
+        { id: 'PT-26', wave: 'PT', suite: 'SecurityPenetrationTest', desc: '/forgot-password, /regenerate-otp & /verify-account prevent 404 email enumeration' },
+        { id: 'PT-27', wave: 'PT', suite: 'SecurityPenetrationTest', desc: '5 consecutive failed logins trigger temporary 429 lockout + Retry-After header' },
+        { id: 'PT-28', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'IP rate limiter enforces 429 and resists X-Forwarded-For header spoofing' },
+        { id: 'PT-29', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Signup blocks @-in-username shadowing and normalizes email casing' },
+        { id: 'PT-30', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Strong password policy enforced across signup, change-password, and reset-password' },
+        { id: 'PT-31', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Vertical privilege escalation blocked on /signup & all 5 ADMIN endpoints enforce RBAC' },
+        { id: 'PT-32', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Admin endpoints redact password hashes and active OTP codes (BOPLA) + page cap <=200' },
+        { id: 'PT-33', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'SQL Injection payloads in login, forgot-password, and path variables neutralized' },
+        { id: 'PT-34', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'XSS payloads in user fields and static/index.html DOM sinks safely handled' },
+        { id: 'PT-35', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'CORS rejects untrusted Origin preflight while allowing configured origin' },
+        { id: 'PT-36', wave: 'PT', suite: 'SecurityPenetrationTest', desc: 'Enterprise HTTP Security Headers, Actuator lockdown, and sanitized error responses' },
+        { id: 'W1-SEC-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Source/config/frontend scan: 0 hardcoded secrets, CSPRNG samples, hardened .gitignore' },
+        { id: 'W1-SEC-02', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'ProductionSecurityValidator fail-fast rejects unsafe H2/sa/JWT/CORS/SMTP prod configs' },
+        { id: 'W1-JWT-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Stolen refresh replay persists revoked=true across DB family & kills attacker JWT' },
+        { id: 'W1-JWT-02', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Logout invalidates all account Access JWTs (ug++) and purges DB refresh state' },
+        { id: 'W1-BRUTE-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Controlled login lockout preserves DB Account.status=1 and recovers after OTP reset' },
+        { id: 'W1-BRUTE-02', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'OTP expiration & attemptCount 1..5 -> active=false verified directly in DB' },
+        { id: 'W1-AUTHZ-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Cross-account /change-password IDOR returns 403 & victim BCrypt hash untouched in DB' },
+        { id: 'W1-VAL-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Oversized 2000-char passwords & malformed payloads rejected with 400 without DB write' },
+        { id: 'W1-HDR-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Zero Set-Cookie headers (stateless CSRF immunity) + strict CSP/HSTS/no-store headers' },
+        { id: 'W1-CORS-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Null origin, scheme mismatch & suffix-spoofed CORS preflights blocked (403)' },
+        { id: 'W1-EXP-01', wave: 'W1', suite: 'Wave1AppSecVerificationTest', desc: 'Prod profile hides Swagger/index.html & error responses leak zero stacktraces/tokens' },
+        { id: 'W2-DEP-01', wave: 'W2', suite: 'Wave2SupplyChainVerificationTest', desc: 'pom.xml enforces Boot 3.5.16, JJWT 0.12.7, Enforcer 3.6.2 & HTTPS-only Maven Central' },
+        { id: 'W2-GHA-01', wave: 'W2', suite: 'Wave2SupplyChainVerificationTest', desc: 'security-gate.yml enforces 40-char commit SHA pinning, minimal perms & 5-state gate' },
+        { id: 'W2-SBOM-01', wave: 'W2', suite: 'Wave2SupplyChainVerificationTest', desc: 'CycloneDX 1.6 SBOM (bom.json) contains valid component inventory and SHA hashes' },
+        { id: 'W2-INT-01', wave: 'W2', suite: 'Wave2SupplyChainVerificationTest', desc: 'maven-wrapper.properties distributionSha256Sum & .security/approved-exceptions.json valid' },
+        { id: 'W3-DB-01', wave: 'W3', suite: 'Wave3ResilienceVerificationTest', desc: 'Prod validator blocks privileged DB users/non-TLS + H2 least-privilege user blocks DROP TABLE' },
+        { id: 'W3-BKP-01', wave: 'W3', suite: 'Wave3ResilienceVerificationTest', desc: 'AES-256-GCM encrypted backup + SHA-256 tamper detection + clean-room DB restore drill' },
+        { id: 'W3-AUDIT-01', wave: 'W3', suite: 'Wave3ResilienceVerificationTest', desc: 'SECURITY_AUDIT logger emits masked structured events (0 leaked secrets) + key rotation' },
+        { id: 'W4-PORT-01', wave: 'W4', suite: 'Wave4PortabilityVerificationTest', desc: 'Test A: Portable scripts accurately detect Java/Spring/SQL/GHA & docker=NOT_CONFIGURED' },
+        { id: 'W4-PORT-02', wave: 'W4', suite: 'Wave4PortabilityVerificationTest', desc: 'Test B: Synthetic Node.js + React fixture validates vuln detection, exclusion reason & clean pass' },
+        { id: 'W4-PORT-03', wave: 'W4', suite: 'Wave4PortabilityVerificationTest', desc: 'Test C: Minimal no-DB/no-Auth fixture cleanly reports NOT_CONFIGURED with exit 0' },
+        { id: 'W4-PORT-04', wave: 'W4', suite: 'Wave4PortabilityVerificationTest', desc: 'Test D: Cross-shell PowerShell & Git Bash parity + 0 hardcoded repo coupling in skill' },
+        { id: 'E2E-01', wave: 'E2E', suite: 'AuthIntegrationTest', desc: 'Minimal signup rejects privilege escalation and covers full OTP/JWT/Refresh/Logout lifecycle' },
+        { id: 'E2E-02', wave: 'E2E', suite: 'AuthIntegrationTest', desc: 'OpenAPI 3 JSON (/v3/api-docs) and Swagger UI contract verification' },
+        { id: 'CTX-01', wave: 'E2E', suite: 'DemoApplicationTests', desc: 'Spring Boot 3.5.16 full application context & security bean wiring loads cleanly' }
+      ];
+
+      let activeWaveFilter = 'ALL';
+
+      function renderMatrixTable() {
+        const query = (document.getElementById('matrix-search').value || '').trim().toLowerCase();
+        const tbody = document.getElementById('matrix-table-body');
+        tbody.replaceChildren();
+
+        const filtered = TESTS_61.filter(function (item) {
+          const waveMatch = activeWaveFilter === 'ALL' || item.wave === activeWaveFilter;
+          const textMatch = !query || (item.id + ' ' + item.suite + ' ' + item.desc).toLowerCase().indexOf(query) !== -1;
+          return waveMatch && textMatch;
+        });
+
+        document.getElementById('matrix-count-badge').textContent = filtered.length + ' / ' + TESTS_61.length + ' Shown';
+
+        filtered.forEach(function (item) {
+          const tr = el('tr');
+          tr.appendChild(el('td', 'mono', item.id));
+          tr.appendChild(el('td', 'mono', item.suite));
+          tr.appendChild(el('td', '', item.desc));
+          const tdGate = el('td');
+          tdGate.appendChild(el('span', 'badge badge-pass', 'PASS'));
+          tr.appendChild(tdGate);
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.querySelectorAll('.chip[data-wave]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          activeWaveFilter = chip.getAttribute('data-wave');
+          document.querySelectorAll('.chip[data-wave]').forEach(function (c) {
+            c.setAttribute('aria-pressed', String(c === chip));
+          });
+          renderMatrixTable();
+        });
+      });
+
+      document.getElementById('matrix-search').addEventListener('input', renderMatrixTable);
+
+      /* ======================== INITIALIZE ======================== */
+      initCryptoEngine().catch(function (err) {
+        appendCryptoLog('danger', 'WEBCRYPTO', 'WebCrypto Initialization Error', String(err));
+      });
+      regenOtp();
+      renderLockUi('Account.status=1 được bảo toàn tuyệt đối; khóa tạm thời quản lý trong RateLimitService.', 'pass');
+      addEnumRow('Existing Account (Wrong Password)', 'encoder.matches(pw, realHash)');
+      addEnumRow('Non-Existent Username/Email', 'encoder.matches(pw, dummyPasswordHash)');
+      runIdorSimulation();
+      document.getElementById('probe-headers-output').textContent = 'Ready to probe live Spring Boot backend.';
+      document.getElementById('probe-raw-output').textContent = 'Click "Run Full 9-Step Live Security Probe" when Spring Boot is running.';
+      renderMatrixTable();
+    })();
+  </script>
+</body>
+</html>
