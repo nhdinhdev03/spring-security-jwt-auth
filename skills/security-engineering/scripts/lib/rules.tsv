@@ -23,7 +23,7 @@ secret~GEN-SEC-006~CRITICAL~i~\.(java|kt|groovy|js|mjs|cjs|ts|tsx|jsx|py|rb|go|c
 secret~GEN-SEC-007~CRITICAL~i~\.(properties|env|ya?ml|ini|conf|toml)$|(^|/)\.env[^/]*$~any~^ *[A-Za-z0-9_.-]*(secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|auth[_-]?token)[A-Za-z0-9_.-]* *[:=] *["']?[A-Za-z0-9/+!@%&*.][^ #"']{5,}~[:=] *["']?(inherit|required|true|false|null|none|disabled|enabled)([^A-Za-z]|$)~Hardcoded credential value in a configuration file
 secret~GEN-SEC-008~CRITICAL~-~.~any~eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}~-~Hardcoded JWT literal
 secret~GEN-SEC-009~CRITICAL~-~.~any~AIza[0-9A-Za-z_-]{35}|sk_(live|test)_[0-9A-Za-z]{20,}|sk-ant-[A-Za-z0-9_-]{20,}~-~Cloud or payment provider API key literal
-secret~GEN-SEC-010~CRITICAL~i~\.(java|kt|js|mjs|cjs|ts|py|go|cs|properties|ya?ml|env|ini|conf|toml)$|(^|/)\.env[^/]*$~any~(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqps?)://[^"' \t@${}<>]+:[^"' \t@${}<>]{6,}@~-~Database or broker URI with embedded literal credentials
+secret~GEN-SEC-010~CRITICAL~i~\.(java|kt|js|mjs|cjs|ts|py|go|cs|properties|ya?ml|env|ini|conf|toml)$|(^|/)\.env[^/]*$~any~(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqps?)://[^"' @${}<>]+:[^"' @${}<>]{6,}@~-~Database or broker URI with embedded literal credentials
 #
 # ---------------------------------------------------------------- static analysis: Java / Spring
 static~JAVA-INJ-001~HIGH~-~\.java$~java~(createQuery|createNativeQuery|executeQuery|executeUpdate|prepareStatement|queryForObject|queryForList) *\([^)]*\+~-~String-concatenated SQL/JPQL query (injection risk)

@@ -362,6 +362,9 @@ class Wave4PortabilityVerificationTest {
             assertThat(seenIds.add(parts[1])).as("Duplicate rule ID: %s", parts[1]).isTrue();
             java.util.regex.Pattern.compile(parts[4]);
             java.util.regex.Pattern.compile(parts[6]);
+            assertThat(parts[6])
+                    .as("Rule %s must avoid \\t inside POSIX-ERE bracket expressions (matches literal 't' in grep -E)", parts[1])
+                    .doesNotContain("\\t");
             if (!"-".equals(parts[7])) {
                 java.util.regex.Pattern.compile(parts[7]);
             }

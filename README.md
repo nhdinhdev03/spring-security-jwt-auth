@@ -20,6 +20,13 @@ A reusable, stateless authentication and authorization service built on **Spring
 - **Author Profile:** [@nhdinhdev03](https://nhdinhdev03.github.io/nhdinhdev03/)
 - **GitHub About & Pages Guide:** [docs/security/GITHUB_ABOUT_AND_PAGES_GUIDE.md](docs/security/GITHUB_ABOUT_AND_PAGES_GUIDE.md)
 
+> [!IMPORTANT]
+> ### Use This Repo Directly With Any AI Agent (1-Line Prompt)
+> ```text
+> Inspect https://github.com/nhdinhdev03/spring-security-jwt-auth.git, read AGENTS.md, then apply skills/auth-security/ (or skills/security-engineering/) to audit and safely harden this repository with verified tests.
+> ```
+> Works across **Antigravity, Claude Code, Cursor, Codex, and GitHub Copilot** via [`AGENTS.md`](AGENTS.md) and `.agents/skills.json`.
+
 ## Table of Contents
 
 - [Live Interactive Security Lab](#live-interactive-security-lab)
