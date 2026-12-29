@@ -27,7 +27,7 @@ Dịch vụ xác thực & phân quyền tái sử dụng chuẩn doanh nghiệp 
 
 - **Repository:** [nhdinhdev03/spring-security-jwt-auth](https://github.com/nhdinhdev03/spring-security-jwt-auth)
 - **Live Security Lab:** [nhdinhdev03.github.io/spring-security-jwt-auth](https://nhdinhdev03.github.io/spring-security-jwt-auth/)
-- **GitHub About & Pages Setup Guide:** [GITHUB_ABOUT_AND_PAGES_GUIDE.md](GITHUB_ABOUT_AND_PAGES_GUIDE.md)
+- **GitHub About & Pages Setup Guide:** [docs/security/GITHUB_ABOUT_AND_PAGES_GUIDE.md](docs/security/GITHUB_ABOUT_AND_PAGES_GUIDE.md)
 
 ---
 
@@ -237,13 +237,13 @@ Hệ thống được thẩm định xuyên suốt **4 Wave** với **61 kiểm 
 
 | Wave | Bộ kiểm thử / Phạm vi | Số lượng Test | Báo cáo & Tài liệu đối chiếu |
 | :--- | :--- | :---: | :--- |
-| **Baseline Pentest** | `SecurityPenetrationTest` (`PT-01..PT-36`): JWT forgery, Replay, OTP/Login brute-force, RBAC, BOPLA, SQLi, XSS, CORS, Headers | `36` | [SECURITY_TEST_RESULTS.md](SECURITY_TEST_RESULTS.md) |
-| **Wave 1 — AppSec & Fail-Fast** | `Wave1AppSecVerificationTest` (`W1-SEC-01..W1-EXP-01`): Secrets scan, Prod fail-fast validator, DB family revocation, IDOR, CSRF cookie-less | `11` | [SECRETS_AUDIT_REPORT.md](SECRETS_AUDIT_REPORT.md) · [APPLICATION_HARDENING_REPORT.md](APPLICATION_HARDENING_REPORT.md) |
-| **Wave 2 — Supply Chain & SBOM** | `Wave2SupplyChainVerificationTest` (`W2-DEP-01`, `W2-GHA-01`, `W2-SBOM-01`, `W2-INT-01`): Boot 3.5.16, JJWT 0.12.7, Enforcer, CycloneDX 1.6 SBOM, 40-char SHA CI gate | `4` | [DEPENDENCY_SECURITY_REPORT.md](DEPENDENCY_SECURITY_REPORT.md) · [SOFTWARE_SUPPLY_CHAIN_REPORT.md](SOFTWARE_SUPPLY_CHAIN_REPORT.md) · [SBOM_REPORT.md](SBOM_REPORT.md) · [sbom-cyclonedx.json](security-reports/sbom-cyclonedx.json) |
-| **Wave 3 — Threat Model & Resilience** | `Wave3ResilienceVerificationTest` (`W3-DB-01`, `W3-BKP-01`, `W3-AUDIT-01`): Least-privilege DB DDL denial, AES-256-GCM encrypted backup & restore drill, Audit masking | `3` | [THREAT_MODEL.md](THREAT_MODEL.md) · [INFRASTRUCTURE_HARDENING_CHECKLIST.md](INFRASTRUCTURE_HARDENING_CHECKLIST.md) · [RANSOMWARE_RECOVERY_PLAN.md](RANSOMWARE_RECOVERY_PLAN.md) · [INCIDENT_RESPONSE_PLAYBOOK.md](INCIDENT_RESPONSE_PLAYBOOK.md) · [SECURITY_DEFENSE_ARCHITECTURE.md](SECURITY_DEFENSE_ARCHITECTURE.md) · [FINAL_SECURITY_ASSESSMENT.md](FINAL_SECURITY_ASSESSMENT.md) |
-| **Wave 4 — Reusable Security Skill** | `Wave4PortabilityVerificationTest` (`W4-PORT-01..W4-PORT-04`): Cross-stack (Java + Node/React + No-DB/No-Auth) & Cross-OS (PowerShell + Bash) portability | `4` | [PORTABILITY_VALIDATION_REPORT.md](PORTABILITY_VALIDATION_REPORT.md) · [skills/security-engineering/SKILL.md](skills/security-engineering/SKILL.md) |
-| **E2E & Context** | `AuthIntegrationTest` (`2`) + `DemoApplicationTests` (`1`): Full Auth Lifecycle, OpenAPI 3 & Spring Context wiring | `3` | [SECURITY_TEST_RESULTS.md](SECURITY_TEST_RESULTS.md) |
-| **TỔNG CỘNG** | **7 bộ kiểm thử tự động — 100% Pass Gate** | **`61`** | [FINAL_SECURITY_ASSESSMENT.md](FINAL_SECURITY_ASSESSMENT.md) |
+| **Baseline Pentest** | `SecurityPenetrationTest` (`PT-01..PT-36`): JWT forgery, Replay, OTP/Login brute-force, RBAC, BOPLA, SQLi, XSS, CORS, Headers | `36` | [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md) |
+| **Wave 1 — AppSec & Fail-Fast** | `Wave1AppSecVerificationTest` (`W1-SEC-01..W1-EXP-01`): Secrets scan, Prod fail-fast validator, DB family revocation, IDOR, CSRF cookie-less | `11` | [SECRETS_AUDIT_REPORT.md](docs/security/SECRETS_AUDIT_REPORT.md) · [APPLICATION_HARDENING_REPORT.md](docs/security/APPLICATION_HARDENING_REPORT.md) |
+| **Wave 2 — Supply Chain & SBOM** | `Wave2SupplyChainVerificationTest` (`W2-DEP-01`, `W2-GHA-01`, `W2-SBOM-01`, `W2-INT-01`): Boot 3.5.16, JJWT 0.12.7, Enforcer, CycloneDX 1.6 SBOM, 40-char SHA CI gate | `4` | [DEPENDENCY_SECURITY_REPORT.md](docs/security/DEPENDENCY_SECURITY_REPORT.md) · [SOFTWARE_SUPPLY_CHAIN_REPORT.md](docs/security/SOFTWARE_SUPPLY_CHAIN_REPORT.md) · [SBOM_REPORT.md](docs/security/SBOM_REPORT.md) · [sbom-cyclonedx.json](security-reports/sbom-cyclonedx.json) |
+| **Wave 3 — Threat Model & Resilience** | `Wave3ResilienceVerificationTest` (`W3-DB-01`, `W3-BKP-01`, `W3-AUDIT-01`): Least-privilege DB DDL denial, AES-256-GCM encrypted backup & restore drill, Audit masking | `3` | [THREAT_MODEL.md](docs/security/THREAT_MODEL.md) · [INFRASTRUCTURE_HARDENING_CHECKLIST.md](docs/security/INFRASTRUCTURE_HARDENING_CHECKLIST.md) · [RANSOMWARE_RECOVERY_PLAN.md](docs/security/RANSOMWARE_RECOVERY_PLAN.md) · [INCIDENT_RESPONSE_PLAYBOOK.md](docs/security/INCIDENT_RESPONSE_PLAYBOOK.md) · [SECURITY_DEFENSE_ARCHITECTURE.md](docs/security/SECURITY_DEFENSE_ARCHITECTURE.md) · [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) |
+| **Wave 4 — Reusable Security Skill** | `Wave4PortabilityVerificationTest` (`W4-PORT-01..W4-PORT-04`): Cross-stack (Java + Node/React + No-DB/No-Auth) & Cross-OS (PowerShell + Bash) portability | `4` | [PORTABILITY_VALIDATION_REPORT.md](docs/security/PORTABILITY_VALIDATION_REPORT.md) · [skills/security-engineering/SKILL.md](skills/security-engineering/SKILL.md) |
+| **E2E & Context** | `AuthIntegrationTest` (`2`) + `DemoApplicationTests` (`1`): Full Auth Lifecycle, OpenAPI 3 & Spring Context wiring | `3` | [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md) |
+| **TỔNG CỘNG** | **7 bộ kiểm thử tự động — 100% Pass Gate** | **`61`** | [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) |
 
 ---
 
@@ -277,8 +277,7 @@ Xem chi tiết hướng dẫn cài đặt vào dự án khác tại [`skills/sec
 
 ```text
 spring-security-jwt-auth/
-├── README.md                                          # Tài liệu tổng quan & hướng dẫn tích hợp
-├── GITHUB_ABOUT_AND_PAGES_GUIDE.md                    # Hướng dẫn tối ưu GitHub About & kích hoạt Pages
+├── README.md                                          # Tài liệu tổng quan & mục lục bảo mật
 ├── security.config.yml                                # Cấu hình chuẩn cho security-engineering framework
 ├── .security/approved-exceptions.json                 # Sổ theo dõi ngoại lệ bảo mật có kiểm soát
 ├── .github/workflows/
@@ -286,11 +285,11 @@ spring-security-jwt-auth/
 │   └── deploy-pages.yml                               # Triển khai docs/ lên GitHub Pages (100% SHA pinned)
 ├── docs/
 │   ├── .nojekyll
-│   └── index.html                                     # Interactive Security Lab (WebCrypto + Live API Probe)
+│   ├── index.html                                     # Interactive Security Lab (WebCrypto + Live API Probe)
+│   └── security/                                      # Toàn bộ 14 báo cáo kiểm toán, threat model, playbooks & hướng dẫn About/Pages
 ├── scripts/security-ops/                              # Mẫu vận hành an toàn (DB least-privilege, backup AES-256, systemd)
 ├── security-reports/sbom-cyclonedx.json               # CycloneDX 1.6 Software Bill of Materials (SBOM)
 ├── skills/security-engineering/                       # Framework bảo mật đa nền tảng v2.0.0 (6 adapters + 10 scripts)
-├── [THREAT_MODEL, SECURITY_TEST_RESULTS, ...].md      # Bộ báo cáo kiểm toán & kiến trúc Waves 1–4
 └── Spring-Security-JWT/
     ├── pom.xml                                        # Spring Boot 3.5.16, JJWT 0.12.7, springdoc 2.10.3, Enforcer, CycloneDX
     ├── mvnw / mvnw.cmd                                # Maven Wrapper (pinned distributionSha256Sum)
