@@ -82,6 +82,19 @@ public class JwtUtils {
         }
     }
 
+    /**
+     * Derives a domain-separated HMAC-SHA256 key for OTP hashing when no dedicated OTP_PEPPER is configured.
+     */
+    public byte[] deriveOtpKeyBytes() {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(this.signingKey);
+            return mac.doFinal("otp-pepper-v1".getBytes(StandardCharsets.UTF_8));
+        } catch (java.security.GeneralSecurityException ex) {
+            throw new IllegalStateException("HmacSHA256 unavailable", ex);
+        }
+    }
+
     public static SecretKey deriveHmacKey(String rawSecret, String propertyName) {
         String trimmed = rawSecret.trim();
         byte[] keyBytes;

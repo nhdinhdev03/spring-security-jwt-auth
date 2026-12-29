@@ -31,6 +31,7 @@ static~JAVA-CFG-001~HIGH~-~\.java$~java~allowed(Origin|OriginPattern)s? *\(.*"\*
 static~JAVA-CFG-002~HIGH~i~\.(properties|ya?ml)$~java~include-stacktrace *[:=] *(always|on_param)~-~Stack traces exposed to clients
 static~JAVA-CFG-003~HIGH~i~\.(properties|ya?ml)$~java~management\.endpoints\.web\.exposure\.include *[:=] *\*~-~All Actuator endpoints exposed
 static~JAVA-CFG-004~MEDIUM~i~\.(properties|ya?ml)$~java~h2\.console\.enabled *[:=] *true~-~H2 web console enabled
+static~JAVA-CFG-005~MEDIUM~i~\.(java|properties|ya?ml)$~java~script-src[^;]*'unsafe-inline'~-~CSP script-src allows unsafe-inline execution
 static~JAVA-AUTH-001~HIGH~-~\.java$~java~(Signature)?Algorithm\.NONE~-~JWT algorithm none referenced
 static~JAVA-AUTH-002~HIGH~-~\.java$~java~NoOpPasswordEncoder\.getInstance|new +NoOpPasswordEncoder~-~Plaintext NoOpPasswordEncoder configured
 static~JAVA-INJ-002~HIGH~-~\.java$~java~new +ObjectInputStream *\(~-~Unsafe Java deserialization via ObjectInputStream

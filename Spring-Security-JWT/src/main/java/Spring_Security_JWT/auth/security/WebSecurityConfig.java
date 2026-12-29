@@ -37,7 +37,7 @@ import Spring_Security_JWT.auth.security.services.UserDetailsServiceImpl;
 public class WebSecurityConfig {
 
     private static final String DEFAULT_CSP = "default-src 'self'; "
-            + "script-src 'self' 'unsafe-inline'; "
+            + "script-src 'self'; "
             + "style-src 'self' 'unsafe-inline'; "
             + "img-src 'self' data: https:; "
             + "connect-src 'self'; "

@@ -61,8 +61,14 @@ public class ProductionSecurityValidator {
             if (lowerUrl.startsWith("jdbc:h2:")) {
                 violations.add("In-memory/embedded H2 database (jdbc:h2:) is forbidden in production.");
             }
-            if (lowerUrl.startsWith("jdbc:sqlserver:") && !lowerUrl.contains("encrypt=true")) {
-                violations.add("SQL Server JDBC URL in production must enforce TLS (encrypt=true).");
+            if (lowerUrl.startsWith("jdbc:sqlserver:")) {
+                if (!lowerUrl.contains("encrypt=true")) {
+                    violations.add("SQL Server JDBC URL in production must enforce TLS (encrypt=true).");
+                }
+                if (lowerUrl.contains("trustservercertificate=true")
+                        || !lowerUrl.contains("trustservercertificate=false")) {
+                    violations.add("SQL Server JDBC URL in production must validate server certificates (trustServerCertificate=false).");
+                }
             }
         }
 

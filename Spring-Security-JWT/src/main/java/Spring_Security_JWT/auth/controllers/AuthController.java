@@ -129,6 +129,9 @@ public class AuthController {
     @Value("${app.auth.otp-request-window-minutes:15}")
     private int otpRequestWindowMinutes;
 
+    @Value("${app.auth.otp-pepper:}")
+    private String otpPepper;
+
     @Value("${app.auth.default-role:USER}")
     private String defaultRoleName;
 
@@ -587,7 +590,7 @@ public class AuthController {
             return OtpVerificationOutcome.EXPIRED;
         }
 
-        String expectedHash = RefreshTokenService.hashToken(purpose + ":" + account.getId() + ":" + submittedOtp);
+        String expectedHash = hashOtp(purpose, account.getId(), submittedOtp);
         boolean matches = MessageDigest.isEqual(
                 verification.getCode().getBytes(StandardCharsets.UTF_8),
                 expectedHash.getBytes(StandardCharsets.UTF_8));
@@ -636,12 +639,26 @@ public class AuthController {
         LocalDateTime now = LocalDateTime.now();
         Verifications verification = new Verifications();
         verification.setAccount(account);
-        verification.setCode(RefreshTokenService.hashToken(purpose + ":" + account.getId() + ":" + otp));
+        verification.setCode(hashOtp(purpose, account.getId(), otp));
         verification.setPurpose(purpose);
         verification.setAttemptCount(0);
         verification.setActive(true);
         verification.setCreatedAt(now);
         verification.setExpiresAt(now.plusMinutes(otpExpirationMinutes));
         verificationDAO.save(verification);
+    }
+
+    private String hashOtp(String purpose, String accountId, String otp) {
+        byte[] keyBytes = StringUtils.hasText(otpPepper)
+                ? otpPepper.trim().getBytes(StandardCharsets.UTF_8)
+                : jwtUtils.deriveOtpKeyBytes();
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(keyBytes, "HmacSHA256"));
+            byte[] digest = mac.doFinal((purpose + ":" + accountId + ":" + otp).getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.GeneralSecurityException ex) {
+            throw new IllegalStateException("HmacSHA256 unavailable", ex);
+        }
     }
 }

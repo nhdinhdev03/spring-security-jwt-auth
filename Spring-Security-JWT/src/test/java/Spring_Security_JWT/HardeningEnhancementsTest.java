@@ -311,4 +311,92 @@ class HardeningEnhancementsTest {
                 String.class);
         assertThat(versions).containsExactly("1", "2");
     }
+
+    @Test
+    @DisplayName("H-07: X-Forwarded-For parses right-most trusted proxy hop instead of spoofable leftmost IP")
+    void h07_xffParsesRightMostTrustedHop() {
+        RateLimitService svc = new RateLimitService();
+        ReflectionTestUtils.setField(svc, "trustForwardedHeaders", true);
+        ReflectionTestUtils.setField(svc, "trustedProxyHops", 1);
+
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/auth/signin");
+        req.setRemoteAddr("10.0.0.10");
+        req.addHeader("X-Forwarded-For", "203.0.113.99, 198.51.100.77");
+        assertThat(svc.resolveClientIp(req)).isEqualTo("198.51.100.77");
+
+        ReflectionTestUtils.setField(svc, "trustedProxyHops", 2);
+        assertThat(svc.resolveClientIp(req)).isEqualTo("203.0.113.99");
+
+        ReflectionTestUtils.setField(svc, "trustForwardedHeaders", false);
+        assertThat(svc.resolveClientIp(req)).isEqualTo("10.0.0.10");
+    }
+
+    @Test
+    @DisplayName("H-08: OTP at rest uses keyed HMAC-SHA256 digest (not raw OTP or unsalted plain SHA-256)")
+    void h08_otpUsesKeyedHmacSha256AtRest() throws Exception {
+        MvcResult signup = mockMvc.perform(post("/api/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "otphmac",
+                        "email", "otphmac@example.com",
+                        "password", "Password123!"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String otp = objectMapper.readTree(signup.getResponse().getContentAsString()).path("otp").asText();
+        Verifications stored = verificationsDAO.findByAccountId("otphmac").get(0);
+        String unsaltedSha256 = RefreshTokenService.hashToken(
+                Verifications.PURPOSE_VERIFY_ACCOUNT + ":otphmac:" + otp);
+        assertThat(stored.getCode())
+                .matches("^[0-9a-f]{64}$")
+                .isNotEqualTo(otp)
+                .isNotEqualTo(unsaltedSha256);
+    }
+
+    @Test
+    @DisplayName("H-09: CSP header enforces script-src 'self' without unsafe-inline")
+    void h09_cspBlocksUnsafeInlineScripts() throws Exception {
+        MvcResult res = mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String csp = res.getResponse().getHeader("Content-Security-Policy");
+        assertThat(csp).isNotNull().contains("script-src 'self';");
+        String scriptSrc = java.util.Arrays.stream(csp.split(";"))
+                .map(String::trim)
+                .filter(d -> d.startsWith("script-src"))
+                .findFirst()
+                .orElse("");
+        assertThat(scriptSrc).isEqualTo("script-src 'self'");
+    }
+
+    @Test
+    @DisplayName("H-10: ProductionSecurityValidator rejects SQL Server trustServerCertificate=true and missing explicit false")
+    void h10_prodValidatorRequiresTrustServerCertificateFalse() {
+        var props = new Spring_Security_JWT.auth.security.jwt.JwtProperties();
+        props.setAllowEphemeralSecret(false);
+        props.setSecret("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
+
+        String trustTrue = "jdbc:sqlserver://db.internal:1433;databaseName=auth;encrypt=true;trustServerCertificate=true";
+        String trustMissing = "jdbc:sqlserver://db.internal:1433;databaseName=auth;encrypt=true";
+        String valid = "jdbc:sqlserver://db.internal:1433;databaseName=auth;encrypt=true;trustServerCertificate=false";
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                new Spring_Security_JWT.auth.security.ProductionSecurityValidator(
+                        props, trustTrue, "auth_app", "StrongPass#1", "https://app.example.com", false, true, "smtp.example.com")
+                        .validate())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("trustServerCertificate=false");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                new Spring_Security_JWT.auth.security.ProductionSecurityValidator(
+                        props, trustMissing, "auth_app", "StrongPass#1", "https://app.example.com", false, true, "smtp.example.com")
+                        .validate())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("trustServerCertificate=false");
+
+        org.assertj.core.api.Assertions.assertThatCode(() ->
+                new Spring_Security_JWT.auth.security.ProductionSecurityValidator(
+                        props, valid, "auth_app", "StrongPass#1", "https://app.example.com", false, true, "smtp.example.com")
+                        .validate())
+                .doesNotThrowAnyException();
+    }
 }

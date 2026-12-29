@@ -75,6 +75,9 @@ public class RateLimitService {
     @Value("${app.security.trust-forwarded-headers:false}")
     private boolean trustForwardedHeaders;
 
+    @Value("${app.security.trusted-proxy-hops:1}")
+    private int trustedProxyHops;
+
     private final ConcurrentHashMap<String, WindowState> ipBuckets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, WindowState> loginFailureBuckets = new ConcurrentHashMap<>();
 
@@ -199,8 +202,19 @@ public class RateLimitService {
         if (trustForwardedHeaders) {
             String xff = request.getHeader("X-Forwarded-For");
             if (StringUtils.hasText(xff)) {
-                int comma = xff.indexOf(',');
-                return (comma > 0 ? xff.substring(0, comma) : xff).trim();
+                // Parse from the right by trusted proxy hop count so client-prepended IPs cannot spoof rate limits.
+                String[] parts = xff.split(",");
+                java.util.List<String> hops = new java.util.ArrayList<>();
+                for (String part : parts) {
+                    String trimmed = part.trim();
+                    if (!trimmed.isEmpty()) {
+                        hops.add(trimmed);
+                    }
+                }
+                if (!hops.isEmpty()) {
+                    int idx = Math.max(0, hops.size() - Math.max(1, trustedProxyHops));
+                    return hops.get(idx);
+                }
             }
         }
         return StringUtils.hasText(request.getRemoteAddr()) ? request.getRemoteAddr() : "unknown";
