@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# static-analysis.sh - security-engineering v2.0.0
+# static-analysis.sh - security-engineering v2.1.0
 # Polyglot static anti-pattern check across configured layers; checks semgrep without faking results.
 # Strictly read-only. Exit codes: 0=PASS, 1=FAIL, 2=CONFIG/USAGE_ERROR, 3=BLOCKED (when --strict-tools).
 set -euo pipefail
@@ -38,7 +38,7 @@ sec_detect_stack "$TARGET_ROOT"
 HAS_SEMGREP=0
 command -v semgrep >/dev/null 2>&1 && HAS_SEMGREP=1
 
-echo "=== Static Analysis (security-engineering v2.0.0) ==="
+echo "=== Static Analysis (security-engineering v2.1.0) ==="
 echo "Target:   ${TARGET_ROOT}"
 echo "Config:   $([ "$SEC_CFG_FOUND" -eq 1 ] && echo "$SEC_CFG_PATH" || echo "default (fail-closed)")"
 echo "Adapters: $([ -n "$SEC_ADAPTERS" ] && echo "${SEC_ADAPTERS// /,}" || echo "none")"

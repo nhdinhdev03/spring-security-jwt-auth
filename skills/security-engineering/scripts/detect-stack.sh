@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# detect-stack.sh - security-engineering v2.0.0
+# detect-stack.sh - security-engineering v2.1.0
 # Detects active technology stacks and marks absent layers as NOT_CONFIGURED.
 # Strictly read-only. Exit codes: 0=PASS, 1=FAIL (required layer missing), 2=CONFIG/USAGE_ERROR.
 set -euo pipefail
@@ -59,7 +59,7 @@ if [ "$SEC_JSON" -eq 1 ]; then
   exit 0
 fi
 
-echo "=== Stack & Layer Detection (security-engineering v2.0.0) ==="
+echo "=== Stack & Layer Detection (security-engineering v2.1.0) ==="
 echo "Target:  ${TARGET_ROOT}"
 echo "Config:  $([ "$SEC_CFG_FOUND" -eq 1 ] && echo "$SEC_CFG_PATH" || echo "default (fail-closed)")"
 [ "$SEC_DRY_RUN" -eq 1 ] && echo "Mode:    DRY-RUN (read-only fingerprint only)"

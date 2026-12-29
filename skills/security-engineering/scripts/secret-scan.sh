@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# secret-scan.sh - security-engineering v2.0.0
+# secret-scan.sh - security-engineering v2.1.0
 # Scans working-tree files for hardcoded secrets without printing raw values (<REDACTED>).
 # Checks for gitleaks without faking results. Strictly read-only.
 # Exit codes: 0=PASS, 1=FAIL, 2=CONFIG/USAGE_ERROR, 3=BLOCKED (when --strict-tools).
@@ -39,7 +39,7 @@ sec_detect_stack "$TARGET_ROOT"
 HAS_GITLEAKS=0
 command -v gitleaks >/dev/null 2>&1 && HAS_GITLEAKS=1
 
-echo "=== Secret Scan (security-engineering v2.0.0) ==="
+echo "=== Secret Scan (security-engineering v2.1.0) ==="
 echo "Target:  ${TARGET_ROOT}"
 echo "Config:  $([ "$SEC_CFG_FOUND" -eq 1 ] && echo "$SEC_CFG_PATH" || echo "default (fail-closed)")"
 

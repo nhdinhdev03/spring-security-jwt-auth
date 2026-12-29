@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# security-test.sh - security-engineering v2.0.0
+# security-test.sh - security-engineering v2.1.0
 # Detects and executes project automated test suites (Maven / Gradle / npm).
 # Strictly read-only against project source files.
 # Exit codes: 0=PASS, 1=FAIL, 2=CONFIG/USAGE_ERROR, 3=BLOCKED (when --strict-tools).
@@ -59,7 +59,7 @@ while IFS= read -r rel; do
   esac
 done < "$SEC_FILES_LIST"
 
-echo "=== Automated Security Test Runner (security-engineering v2.0.0) ==="
+echo "=== Automated Security Test Runner (security-engineering v2.1.0) ==="
 echo "Target:     ${TARGET_ROOT}"
 echo "Config:     $([ "$SEC_CFG_FOUND" -eq 1 ] && echo "$SEC_CFG_PATH" || echo "default (fail-closed)")"
 

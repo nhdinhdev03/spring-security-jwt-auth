@@ -1,4 +1,4 @@
-﻿# security-test.ps1 — security-engineering v2.0.0
+﻿# security-test.ps1 — security-engineering v2.1.0
 # Detects and executes project automated test suites (Maven / Gradle / npm).
 # Strictly read-only against project source files.
 # Exit codes: 0=PASS, 1=FAIL, 2=CONFIG/USAGE_ERROR, 3=BLOCKED (when --strict-tools).
@@ -31,7 +31,7 @@ if ($cfg.Errors.Count -gt 0) {
 $strict = $parsed.StrictTools -or $cfg.StrictTools
 $det = Detect-RepoStack -Root $targetRoot -IgnorePaths $cfg.IgnorePaths
 
-Write-Output '=== Automated Security Test Runner (security-engineering v2.0.0) ==='
+Write-Output '=== Automated Security Test Runner (security-engineering v2.1.0) ==='
 Write-Output ("Target:     {0}" -f $targetRoot)
 Write-Output ("Config:     {0}" -f $(if ($cfg.Found) { $cfg.Path } else { 'default (fail-closed)' }))
 

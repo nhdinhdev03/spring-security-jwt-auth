@@ -1,4 +1,4 @@
-﻿# static-analysis.ps1 — security-engineering v2.0.0
+﻿# static-analysis.ps1 — security-engineering v2.1.0
 # Polyglot static anti-pattern check across configured layers; checks semgrep without faking results.
 # Strictly read-only. Exit codes: 0=PASS, 1=FAIL, 2=CONFIG/USAGE_ERROR, 3=BLOCKED (when --strict-tools).
 
@@ -31,7 +31,7 @@ $strict = $parsed.StrictTools -or $cfg.StrictTools
 $det = Detect-RepoStack -Root $targetRoot -IgnorePaths $cfg.IgnorePaths
 $semgrepCmd = Get-Command 'semgrep' -ErrorAction SilentlyContinue
 
-Write-Output '=== Static Analysis (security-engineering v2.0.0) ==='
+Write-Output '=== Static Analysis (security-engineering v2.1.0) ==='
 Write-Output ("Target:   {0}" -f $targetRoot)
 Write-Output ("Config:   {0}" -f $(if ($cfg.Found) { $cfg.Path } else { 'default (fail-closed)' }))
 Write-Output ("Adapters: {0}" -f $(if ($det.Adapters.Count -gt 0) { $det.Adapters -join ',' } else { 'none' }))

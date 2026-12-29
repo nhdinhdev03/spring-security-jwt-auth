@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dependency-audit.sh - security-engineering v2.0.0
+# dependency-audit.sh - security-engineering v2.1.0
 # Audits package/build manifests for insecure registries/unpinned versions and checks CVE scanners.
 # Strictly read-only. Exit codes: 0=PASS, 1=FAIL, 2=CONFIG/USAGE_ERROR, 3=BLOCKED (when --strict-tools).
 set -euo pipefail
@@ -39,7 +39,7 @@ HAS_TRIVY=0; command -v trivy >/dev/null 2>&1 && HAS_TRIVY=1
 HAS_MVN=0;   command -v mvn   >/dev/null 2>&1 && HAS_MVN=1
 HAS_NPM=0;   command -v npm   >/dev/null 2>&1 && HAS_NPM=1
 
-echo "=== Dependency Audit (security-engineering v2.0.0) ==="
+echo "=== Dependency Audit (security-engineering v2.1.0) ==="
 echo "Target:     ${TARGET_ROOT}"
 echo "Config:     $([ "$SEC_CFG_FOUND" -eq 1 ] && echo "$SEC_CFG_PATH" || echo "default (fail-closed)")"
 echo "BuildTools: $([ -n "$SEC_BUILD_TOOLS" ] && echo "${SEC_BUILD_TOOLS// /,}" || echo "none")"

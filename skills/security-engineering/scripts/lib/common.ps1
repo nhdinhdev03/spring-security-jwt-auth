@@ -1,4 +1,4 @@
-# Shared helpers for security-engineering v2.0.0 PowerShell scripts (Windows PowerShell 5.1+ & pwsh 7+)
+# Shared helpers for security-engineering v2.1.0 PowerShell scripts (Windows PowerShell 5.1+ & pwsh 7+)
 # Strictly read-only against target repositories; zero hardcoded project identifiers.
 
 $script:SecLibDir = Split-Path -Parent $MyInvocation.MyCommand.Path

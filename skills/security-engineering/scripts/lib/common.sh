@@ -1,4 +1,4 @@
-# Shared POSIX/Bash library for security-engineering v2.0.0 scripts.
+# Shared POSIX/Bash library for security-engineering v2.1.0 scripts.
 # Strictly read-only against target repositories; LF line endings required.
 
 SEC_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

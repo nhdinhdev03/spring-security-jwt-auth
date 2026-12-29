@@ -388,6 +388,17 @@ class Wave4PortabilityVerificationTest {
                 tempDir.resolve("config.env"),
                 "PAYMENT_KEY=" + fakeProviderKey + "\nDATABASE_URL=" + fakeDbUri + "\n",
                 StandardCharsets.UTF_8);
+        // Common false-positive patterns must NOT trigger GEN-SEC-005 or GEN-SEC-007
+        Files.writeString(
+                tempDir.resolve("routes.js"),
+                "export const RESET_PASSWORD = 'auth/reset-password';\n"
+                        + "export const CHANGE_PASSWORD = 'auth/change-password';\n"
+                        + "PasswordInput.displayName = 'PasswordInput';\n",
+                StandardCharsets.UTF_8);
+        Files.writeString(
+                tempDir.resolve(".env.example"),
+                "DB_PASSWORD=your_db_password\nJWT_SECRET=replace_with_256bit_secret\n",
+                StandardCharsets.UTF_8);
 
         CmdResult vulnRun = runSkillScript(repoRoot, "run-all", !IS_WINDOWS, tempDir.toString());
         assertThat(vulnRun.exitCode()).as("run-all vuln output:\n%s", vulnRun.output()).isEqualTo(1);
@@ -395,6 +406,8 @@ class Wave4PortabilityVerificationTest {
         assertThat(vulnRun.output()).contains("GEN-SEC-010");
         assertThat(vulnRun.output()).contains("REACT-INJ-002");
         assertThat(vulnRun.output()).contains("REACT-AUTH-001");
+        assertThat(vulnRun.output()).doesNotContain("GEN-SEC-005");
+        assertThat(vulnRun.output()).doesNotContain("GEN-SEC-007");
         assertThat(vulnRun.output()).doesNotContain(fakeProviderKey);
         assertThat(vulnRun.output()).doesNotContain("SynthTestPass99");
         assertThat(vulnRun.output()).contains("OVERALL: FAIL");

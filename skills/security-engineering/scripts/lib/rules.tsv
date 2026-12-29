@@ -1,4 +1,4 @@
-# security-engineering v2.0.0 - shared detection rules (single source of truth for the .ps1 and .sh scripts)
+# security-engineering v2.1.0 - shared detection rules (single source of truth for the .ps1 and .sh scripts)
 #
 # One rule per line, fields separated by '~' (a tilde never appears inside a pattern):
 #   kind ~ id ~ severity ~ flags ~ path-regex ~ layer ~ line-regex ~ ignore-line-regex ~ description
@@ -18,9 +18,9 @@ secret~GEN-SEC-001~CRITICAL~-~.~any~AKIA[0-9A-Z]{16}~-~AWS access key id literal
 secret~GEN-SEC-002~CRITICAL~-~.~any~-----BEGIN ([A-Z]+ )?PRIVATE KEY-----~-~Private key material committed
 secret~GEN-SEC-003~CRITICAL~-~.~any~gh[pousr]_[A-Za-z0-9]{30,}~-~GitHub token literal
 secret~GEN-SEC-004~CRITICAL~-~.~any~xox[baprs]-[A-Za-z0-9-]{10,}~-~Slack token literal
-secret~GEN-SEC-005~CRITICAL~i~\.(java|kt|groovy|js|mjs|cjs|ts|tsx|jsx|py|rb|go|cs|php|sh|ps1|xml|json|html|htm)$~any~(secret|password|passwd|apikey|api_key|api-key|access_token|auth_token|private_key|client_secret)[A-Za-z0-9_.-]* *[:=] *["'][^"' ${}]{8,}["']~(PURPOSE|EVENT|ERROR|MESSAGE|CLAIM|HEADER|PARAM|FIELD|TYPE|ACTION|SCOPE|LABEL|REASON)_[A-Z0-9_]* *= *["'][A-Z0-9_:-]+["']~Hardcoded credential assigned to a string literal
+secret~GEN-SEC-005~CRITICAL~i~\.(java|kt|groovy|js|mjs|cjs|ts|tsx|jsx|py|rb|go|cs|php|sh|ps1|xml|json|html|htm)$~any~(secret|password|passwd|apikey|api_key|api-key|access_token|auth_token|private_key|client_secret)[A-Za-z0-9_.-]* *[:=] *["'][^"' ${}]{8,}["']~(PURPOSE|EVENT|ERROR|MESSAGE|CLAIM|HEADER|PARAM|FIELD|TYPE|ACTION|SCOPE|LABEL|REASON)_[A-Z0-9_]* *= *["'][A-Z0-9_:-]+["']|\.displayName *= *["'][A-Za-z0-9_.-]+["']|[:=] *["']/?(api/|auth/)(change|reset|forgot|login|signin|signup|logout|verify|refresh)[a-z0-9/_-]*["']~Hardcoded credential assigned to a string literal
 secret~GEN-SEC-006~CRITICAL~i~\.(java|kt|groovy|js|mjs|cjs|ts|tsx|jsx|py|rb|go|cs|php)$~any~(secret|password|token|api_?key|private_?key)[A-Za-z_]* *(\|\||\?\?) *["'][^"']{6,}["']~-~Hardcoded fallback literal for a credential
-secret~GEN-SEC-007~CRITICAL~i~\.(properties|env|ya?ml|ini|conf|toml)$|(^|/)\.env[^/]*$~any~^ *[A-Za-z0-9_.-]*(secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|auth[_-]?token)[A-Za-z0-9_.-]* *[:=] *["']?[A-Za-z0-9/+!@%&*.][^ #"']{5,}~[:=] *["']?(inherit|required|true|false|null|none|disabled|enabled)([^A-Za-z]|$)~Hardcoded credential value in a configuration file
+secret~GEN-SEC-007~CRITICAL~i~\.(properties|env|ya?ml|ini|conf|toml)$|(^|/)\.env[^/]*$~any~^ *[A-Za-z0-9_.-]*(secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|auth[_-]?token)[A-Za-z0-9_.-]* *[:=] *["']?[A-Za-z0-9/+!@%&*.][^ #"']{5,}~[:=] *["']?(inherit|required|true|false|null|none|disabled|enabled)([^A-Za-z]|$)|[:=] *["']?(your_[a-z0-9_.-]+|replace_with_[a-z0-9_.-]+|change_?me|<[^>]+>|example[_-][a-z0-9_.-]+)["']? *( *#.*)?$~Hardcoded credential value in a configuration file
 secret~GEN-SEC-008~CRITICAL~-~.~any~eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}~-~Hardcoded JWT literal
 secret~GEN-SEC-009~CRITICAL~-~.~any~AIza[0-9A-Za-z_-]{35}|sk_(live|test)_[0-9A-Za-z]{20,}|sk-ant-[A-Za-z0-9_-]{20,}~-~Cloud or payment provider API key literal
 secret~GEN-SEC-010~CRITICAL~i~\.(java|kt|js|mjs|cjs|ts|py|go|cs|properties|ya?ml|env|ini|conf|toml)$|(^|/)\.env[^/]*$~any~(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqps?)://[^"' @${}<>]+:[^"' @${}<>]{6,}@~-~Database or broker URI with embedded literal credentials

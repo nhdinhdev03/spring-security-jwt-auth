@@ -1,4 +1,4 @@
-﻿# dependency-audit.ps1 — security-engineering v2.0.0
+﻿# dependency-audit.ps1 — security-engineering v2.1.0
 # Audits package/build manifests for insecure registries/unpinned versions and checks CVE scanners.
 # Strictly read-only (never modifies lockfiles or runs mutating installs).
 # Exit codes: 0=PASS, 1=FAIL, 2=CONFIG/USAGE_ERROR, 3=BLOCKED (when --strict-tools).
@@ -34,7 +34,7 @@ $trivyCmd = Get-Command 'trivy' -ErrorAction SilentlyContinue
 $npmCmd = Get-Command 'npm' -ErrorAction SilentlyContinue
 $mvnCmd = Get-Command 'mvn' -ErrorAction SilentlyContinue
 
-Write-Output '=== Dependency Audit (security-engineering v2.0.0) ==='
+Write-Output '=== Dependency Audit (security-engineering v2.1.0) ==='
 Write-Output ("Target:     {0}" -f $targetRoot)
 Write-Output ("Config:     {0}" -f $(if ($cfg.Found) { $cfg.Path } else { 'default (fail-closed)' }))
 Write-Output ("BuildTools: {0}" -f $(if ($det.BuildTools.Count -gt 0) { $det.BuildTools -join ',' } else { 'none' }))

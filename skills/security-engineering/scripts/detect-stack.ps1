@@ -1,4 +1,4 @@
-﻿# detect-stack.ps1 — security-engineering v2.0.0
+﻿# detect-stack.ps1 — security-engineering v2.1.0
 # Detects active technology stacks and marks absent layers as NOT_CONFIGURED.
 # Strictly read-only. Exit codes: 0=PASS, 1=FAIL (required layer missing), 2=CONFIG/USAGE_ERROR.
 
@@ -47,7 +47,7 @@ if ($parsed.Json) {
     exit 0
 }
 
-Write-Output '=== Stack & Layer Detection (security-engineering v2.0.0) ==='
+Write-Output '=== Stack & Layer Detection (security-engineering v2.1.0) ==='
 Write-Output ("Target:  {0}" -f $targetRoot)
 Write-Output ("Config:  {0}" -f $(if ($cfg.Found) { $cfg.Path } else { 'default (fail-closed)' }))
 if ($parsed.DryRun) { Write-Output 'Mode:    DRY-RUN (read-only fingerprint only)' }
