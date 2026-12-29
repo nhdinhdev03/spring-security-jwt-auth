@@ -325,7 +325,10 @@ class Wave1AppSecVerificationTest {
         for (int attempt = 1; attempt <= 5; attempt++) {
             mockMvc.perform(post("/api/auth/verify-account")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(Map.of("id", "w1otpdb", "otp", badOtp))))
+                    .content(objectMapper.writeValueAsString(Map.of(
+                            "id", "w1otpdb",
+                            "password", "Password123!",
+                            "otp", badOtp))))
                     .andExpect(status().isBadRequest());
 
             Verifications dbOtp = verificationsDAO.findByAccountId("w1otpdb").get(0);
@@ -352,7 +355,10 @@ class Wave1AppSecVerificationTest {
 
         mockMvc.perform(post("/api/auth/verify-account")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("id", "w1otpdb", "otp", freshOtp))))
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "w1otpdb",
+                        "password", "Password123!",
+                        "otp", freshOtp))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("expired")));
 
@@ -423,7 +429,10 @@ class Wave1AppSecVerificationTest {
         // Oversized id/otp on /verify-account -> 400
         mockMvc.perform(post("/api/auth/verify-account")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("id", "x".repeat(400), "otp", "123456"))))
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "x".repeat(400),
+                        "password", "Password123!",
+                        "otp", "123456"))))
                 .andExpect(status().isBadRequest());
 
         // Invalid phone format on /signup -> 400 & 0 new accounts persisted

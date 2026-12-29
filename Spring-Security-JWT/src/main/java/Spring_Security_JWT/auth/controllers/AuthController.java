@@ -114,6 +114,9 @@ public class AuthController {
     @Autowired
     SecurityAuditService securityAuditService;
 
+    @Autowired
+    com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
     @Value("${app.auth.require-verification:true}")
     private boolean requireVerification;
 
@@ -125,6 +128,9 @@ public class AuthController {
 
     @Value("${app.auth.otp-max-requests-per-window:5}")
     private int otpMaxRequestsPerWindow;
+
+    @Value("${app.auth.otp-global-max-requests-per-window:15}")
+    private int otpGlobalMaxRequestsPerWindow;
 
     @Value("${app.auth.otp-request-window-minutes:15}")
     private int otpRequestWindowMinutes;
@@ -152,7 +158,7 @@ public class AuthController {
         String loginValue = loginRequest.getId().trim();
         String clientIp = rateLimitService.resolveClientIp(servletRequest);
 
-        RateLimitDecision lockout = rateLimitService.checkLoginLockout(loginValue);
+        RateLimitDecision lockout = rateLimitService.checkLoginLockout(loginValue, clientIp);
         if (!lockout.allowed()) {
             securityAuditService.logEvent("AUTH_LOGIN_LOCKED", loginValue, clientIp, "Temporary login lockout active");
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -167,13 +173,13 @@ public class AuthController {
 
         if (accountOpt.isEmpty()) {
             encoder.matches(loginRequest.getPassword(), dummyPasswordHash);
-            rateLimitService.recordLoginFailure(loginValue);
+            rateLimitService.recordLoginFailure(loginValue, clientIp);
             securityAuditService.logEvent("AUTH_LOGIN_FAILED", loginValue, clientIp, "Unknown principal");
             throw new BadCredentialsException("Invalid credentials.");
         }
 
         Account account = accountOpt.get();
-        RateLimitDecision accountLockout = rateLimitService.checkLoginLockout(account.getId());
+        RateLimitDecision accountLockout = rateLimitService.checkLoginLockout(account.getId(), clientIp);
         if (!accountLockout.allowed()) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(accountLockout.retryAfterSeconds()))
@@ -184,16 +190,16 @@ public class AuthController {
         try {
             AccountValidationUtil.validateAccount(account, loginRequest.getPassword(), encoder, requireVerification);
         } catch (InvalidCredentialsException ex) {
-            rateLimitService.recordLoginFailure(loginValue);
+            rateLimitService.recordLoginFailure(loginValue, clientIp);
             if (!loginValue.equalsIgnoreCase(account.getId())) {
-                rateLimitService.recordLoginFailure(account.getId());
+                rateLimitService.recordLoginFailure(account.getId(), clientIp);
             }
             securityAuditService.logEvent("AUTH_LOGIN_FAILED", account.getId(), clientIp, "Bad password");
             throw ex;
         }
 
-        rateLimitService.clearLoginFailures(loginValue);
-        rateLimitService.clearLoginFailures(account.getId());
+        rateLimitService.clearLoginFailures(loginValue, clientIp);
+        rateLimitService.clearLoginFailures(account.getId(), clientIp);
 
         UserDetailsImpl userDetails = UserDetailsImpl.build(account, requireVerification);
         Authentication authentication = new UsernamePasswordAuthenticationToken(
@@ -304,6 +310,9 @@ public class AuthController {
         account.setOtpRequestCount(1);
         account.setOtpWindowStart(LocalDateTime.now());
         accountDAO.save(account);
+        rateLimitService.tryConsumeOtpRequestSlot(
+                Verifications.PURPOSE_VERIFY_ACCOUNT, id, clientIp,
+                otpMaxRequestsPerWindow, otpRequestWindowMinutes);
 
         String otp = otpUtil.generateOtp();
         createVerification(account, otp, Verifications.PURPOSE_VERIFY_ACCOUNT);
@@ -362,16 +371,19 @@ public class AuthController {
     public ResponseEntity<?> verifyOtp(
             @RequestBody LoginRequest verifyRequest,
             HttpServletRequest servletRequest) {
-        if (!StringUtils.hasText(verifyRequest.getId()) || !StringUtils.hasText(verifyRequest.getOtp())) {
+        if (!StringUtils.hasText(verifyRequest.getId())
+                || !StringUtils.hasText(verifyRequest.getPassword())
+                || !StringUtils.hasText(verifyRequest.getOtp())) {
             return ResponseEntity.badRequest()
-                    .body(new MessageResponse("Account identifier and OTP are required."));
+                    .body(new MessageResponse("Account identifier, password, and OTP are required."));
         }
 
         String identifier = verifyRequest.getId().trim();
+        String password = verifyRequest.getPassword();
         String otp = verifyRequest.getOtp().trim();
-        if (identifier.length() > 350 || otp.length() > 12) {
+        if (identifier.length() > 350 || password.length() > 128 || otp.length() > 12) {
             return ResponseEntity.badRequest()
-                    .body(new MessageResponse("Account identifier or OTP exceeds maximum allowed length."));
+                    .body(new MessageResponse("Account identifier, password, or OTP exceeds maximum allowed length."));
         }
         String clientIp = rateLimitService.resolveClientIp(servletRequest);
 
@@ -379,10 +391,22 @@ public class AuthController {
                 .or(() -> accountDAO.findByEmailIgnoreCase(identifier.toLowerCase(Locale.ROOT)));
 
         if (accountOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Invalid or expired OTP."));
+            encoder.matches(password, dummyPasswordHash);
+            securityAuditService.logEvent("AUTH_VERIFY_FAILED", identifier, clientIp, "Unknown principal");
+            throw new BadCredentialsException("Invalid credentials.");
         }
 
         Account account = accountOpt.get();
+        // Require matching signup password before touching OTP state to block email pre-registration takeover.
+        if (!encoder.matches(password, account.getPassword())) {
+            securityAuditService.logEvent("AUTH_VERIFY_FAILED", account.getId(), clientIp, "Bad password");
+            throw new BadCredentialsException("Invalid credentials.");
+        }
+
+        if (Boolean.TRUE.equals(account.getVerified())) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Invalid or expired OTP."));
+        }
+
         OtpVerificationOutcome outcome = verifyAndConsumeOtp(
                 account, otp, Verifications.PURPOSE_VERIFY_ACCOUNT, clientIp);
 
@@ -419,7 +443,6 @@ public class AuthController {
                     .header(HttpHeaders.CACHE_CONTROL, "no-store")
                     .body(new MessageResponse(genericMsg));
         }
-        deactivateActiveOtps(account.getId(), Verifications.PURPOSE_VERIFY_ACCOUNT);
 
         String otp = otpUtil.generateOtp();
         createVerification(account, otp, Verifications.PURPOSE_VERIFY_ACCOUNT);
@@ -447,7 +470,6 @@ public class AuthController {
                     .header(HttpHeaders.CACHE_CONTROL, "no-store")
                     .body(new MessageResponse(genericMsg));
         }
-        deactivateActiveOtps(user.getId(), Verifications.PURPOSE_RESET_PASSWORD);
 
         String code = otpUtil.generateOtp();
         createVerification(user, code, Verifications.PURPOSE_RESET_PASSWORD);
@@ -484,13 +506,16 @@ public class AuthController {
         }
 
         user.setPassword(encoder.encode(forgotPassword.getNewPassword()));
+        // Resetting password via email OTP proves inbox ownership and replaces any squatter password.
+        user.setVerified(true);
         accountDAO.save(user);
 
-        // Revoke all active refresh tokens, active JWTs, and clear login lockouts on password reset.
+        // Invalidate any pending account-verification OTPs, all refresh tokens, active JWTs, and login lockouts.
+        deactivateActiveOtps(user.getId(), Verifications.PURPOSE_VERIFY_ACCOUNT);
         refreshTokenService.deleteByAccountId(user.getId());
         tokenStore.revokeAllUserTokens(user.getId());
-        rateLimitService.clearLoginFailures(user.getId());
-        rateLimitService.clearLoginFailures(normalizedEmail);
+        rateLimitService.clearAllLoginFailuresForAccount(user.getId(), clientIp);
+        rateLimitService.clearAllLoginFailuresForAccount(normalizedEmail, clientIp);
 
         securityAuditService.logEvent("PASSWORD_RESET_SUCCESS", user.getId(), clientIp, "All prior sessions revoked");
         return ResponseEntity.ok(new MessageResponse("Password reset successfully."));
@@ -513,8 +538,7 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<?> logoutUser(
             HttpServletRequest request,
-            @AuthenticationPrincipal UserDetailsImpl currentUser,
-            @RequestBody(required = false) TokenRefreshRequest logoutRequest) {
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
         String jwt = jwtUtils.getJwtFromRequest(request);
         String principalId = currentUser != null ? currentUser.getId() : null;
 
@@ -532,9 +556,10 @@ public class AuthController {
                 }
             }
         }
-        // Support revoking refresh tokens directly on logout even if the access JWT is expired or absent.
-        if (logoutRequest != null && StringUtils.hasText(logoutRequest.getRefreshToken())) {
-            Optional<String> revokedAccountId = refreshTokenService.revokeByRawToken(logoutRequest.getRefreshToken());
+        // Support revoking refresh tokens via JSON body while allowing empty/non-JSON POST logout requests.
+        String refreshTokenParam = extractRefreshTokenFromJsonBody(request);
+        if (StringUtils.hasText(refreshTokenParam)) {
+            Optional<String> revokedAccountId = refreshTokenService.revokeByRawToken(refreshTokenParam);
             if (principalId == null && revokedAccountId.isPresent()) {
                 principalId = revokedAccountId.get();
             }
@@ -549,6 +574,23 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(new MessageResponse("Logged out successfully."));
+    }
+
+    private String extractRefreshTokenFromJsonBody(HttpServletRequest request) {
+        String contentType = request.getContentType();
+        if (contentType == null || !contentType.toLowerCase(Locale.ROOT).contains("application/json")) {
+            return null;
+        }
+        try {
+            byte[] body = request.getInputStream().readAllBytes();
+            if (body.length == 0 || body.length > 8192) {
+                return null;
+            }
+            TokenRefreshRequest parsed = objectMapper.readValue(body, TokenRefreshRequest.class);
+            return parsed != null ? parsed.getRefreshToken() : null;
+        } catch (java.io.IOException ex) {
+            return null;
+        }
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -577,42 +619,66 @@ public class AuthController {
 
     private OtpVerificationOutcome verifyAndConsumeOtp(
             Account account, String submittedOtp, String purpose, String clientIp) {
-        Optional<Verifications> activeOpt = verificationDAO
-                .findTopByAccountIdAndPurposeAndActiveTrueOrderByCreatedAtDesc(account.getId(), purpose);
-        if (activeOpt.isEmpty()) {
+        List<Verifications> activeList = verificationDAO
+                .findByAccountIdAndPurposeAndActiveTrueOrderByCreatedAtDesc(account.getId(), purpose);
+        if (activeList.isEmpty()) {
             return OtpVerificationOutcome.INVALID;
         }
 
-        Verifications verification = activeOpt.get();
-        if (verification.getExpiresAt() == null || verification.getExpiresAt().isBefore(LocalDateTime.now())) {
-            verification.setActive(false);
-            verificationDAO.save(verification);
-            return OtpVerificationOutcome.EXPIRED;
+        LocalDateTime now = LocalDateTime.now();
+        List<Verifications> validWindowOtps = new java.util.ArrayList<>();
+        boolean sawExpired = false;
+        for (Verifications v : activeList) {
+            if (v.getExpiresAt() == null || v.getExpiresAt().isBefore(now)) {
+                v.setActive(false);
+                verificationDAO.save(v);
+                sawExpired = true;
+            } else {
+                validWindowOtps.add(v);
+            }
+        }
+        if (validWindowOtps.isEmpty()) {
+            return sawExpired ? OtpVerificationOutcome.EXPIRED : OtpVerificationOutcome.INVALID;
         }
 
-        String expectedHash = hashOtp(purpose, account.getId(), submittedOtp);
-        boolean matches = MessageDigest.isEqual(
-                verification.getCode().getBytes(StandardCharsets.UTF_8),
-                expectedHash.getBytes(StandardCharsets.UTF_8));
-
-        if (!matches) {
-            int updated = verificationDAO.incrementAttemptCountAtomically(verification.getId(), otpMaxAttempts);
-            if (updated == 0) {
-                return OtpVerificationOutcome.LOCKED;
+        byte[] expectedBytes = hashOtp(purpose, account.getId(), submittedOtp).getBytes(StandardCharsets.UTF_8);
+        Verifications matched = null;
+        for (Verifications v : validWindowOtps) {
+            boolean matches = MessageDigest.isEqual(
+                    v.getCode().getBytes(StandardCharsets.UTF_8),
+                    expectedBytes);
+            if (matches && matched == null) {
+                matched = v;
             }
-            Verifications reloaded = verificationDAO.findById(verification.getId()).orElse(verification);
-            boolean locked = reloaded.getAttemptCount() >= otpMaxAttempts || !Boolean.TRUE.equals(reloaded.getActive());
-            if (locked) {
+        }
+
+        if (matched == null) {
+            boolean anyLocked = false;
+            int maxObservedAttempts = 0;
+            for (Verifications v : validWindowOtps) {
+                int updated = verificationDAO.incrementAttemptCountAtomically(v.getId(), otpMaxAttempts);
+                if (updated == 0) {
+                    anyLocked = true;
+                    continue;
+                }
+                Verifications reloaded = verificationDAO.findById(v.getId()).orElse(v);
+                maxObservedAttempts = Math.max(maxObservedAttempts, reloaded.getAttemptCount());
+                if (reloaded.getAttemptCount() >= otpMaxAttempts || !Boolean.TRUE.equals(reloaded.getActive())) {
+                    anyLocked = true;
+                }
+            }
+            if (anyLocked) {
                 securityAuditService.logEvent("OTP_BRUTEFORCE_LOCKED", account.getId(), clientIp,
-                        "purpose=" + purpose + " attempts=" + reloaded.getAttemptCount());
+                        "purpose=" + purpose + " attempts=" + maxObservedAttempts);
             }
-            return locked ? OtpVerificationOutcome.LOCKED : OtpVerificationOutcome.INVALID;
+            return anyLocked ? OtpVerificationOutcome.LOCKED : OtpVerificationOutcome.INVALID;
         }
 
-        int consumed = verificationDAO.consumeIfActive(verification.getId());
+        int consumed = verificationDAO.consumeIfActive(matched.getId());
         if (consumed != 1) {
             return OtpVerificationOutcome.INVALID;
         }
+        deactivateActiveOtps(account.getId(), purpose);
         return OtpVerificationOutcome.VALID;
     }
 
@@ -621,14 +687,28 @@ public class AuthController {
     }
 
     private boolean tryReserveOtpRequestSlot(Account account, String clientIp, String purpose) {
+        // Per-(purpose, account, IP) limit prevents one attacker IP from draining the owner's OTP quota.
+        if (!rateLimitService.tryConsumeOtpRequestSlot(
+                purpose, account.getId(), clientIp, otpMaxRequestsPerWindow, otpRequestWindowMinutes)) {
+            securityAuditService.logEvent("OTP_REQUEST_LIMIT_EXCEEDED", account.getId(), clientIp,
+                    "scope=ip purpose=" + purpose + " limit=" + otpMaxRequestsPerWindow);
+            return false;
+        }
+
+        int globalLimit = Math.max(otpMaxRequestsPerWindow, otpGlobalMaxRequestsPerWindow);
         LocalDateTime now = LocalDateTime.now();
-        accountDAO.resetOtpRequestWindowIfExpired(
-                account.getId(), now.minusMinutes(otpRequestWindowMinutes), now);
-        int reserved = accountDAO.incrementOtpRequestCountIfBelowLimit(
-                account.getId(), otpMaxRequestsPerWindow, now);
+        LocalDateTime cutoff = now.minusMinutes(otpRequestWindowMinutes);
+        int reserved;
+        if (Verifications.PURPOSE_RESET_PASSWORD.equals(purpose)) {
+            accountDAO.resetPasswordOtpRequestWindowIfExpired(account.getId(), cutoff, now);
+            reserved = accountDAO.incrementPasswordOtpRequestCountIfBelowLimit(account.getId(), globalLimit, now);
+        } else {
+            accountDAO.resetOtpRequestWindowIfExpired(account.getId(), cutoff, now);
+            reserved = accountDAO.incrementOtpRequestCountIfBelowLimit(account.getId(), globalLimit, now);
+        }
         if (reserved != 1) {
             securityAuditService.logEvent("OTP_REQUEST_LIMIT_EXCEEDED", account.getId(), clientIp,
-                    "purpose=" + purpose + " limit=" + otpMaxRequestsPerWindow);
+                    "scope=global purpose=" + purpose + " limit=" + globalLimit);
             return false;
         }
         return true;

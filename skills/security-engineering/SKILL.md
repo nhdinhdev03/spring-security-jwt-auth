@@ -1,7 +1,7 @@
 ---
 name: security-engineering
 description: >-
-  Reusable layered enterprise security engineering framework (v2.1.0) for
+  Reusable layered enterprise security engineering framework (v2.2.0) for
   polyglot repositories (Java/Spring Boot, Node.js/Express/NestJS, React/HTML,
   SQL Server/PostgreSQL, Docker, GitHub Actions). Use when asked to perform a
   security audit, OWASP review, JWT/OAuth2 pentest, secret scan, SAST, supply-chain
@@ -9,7 +9,7 @@ description: >-
   Executes a universal 12-step workflow with context-aware lazy adapter loading.
 ---
 
-# Enterprise Security Engineering Framework (`v2.1.0`)
+# Enterprise Security Engineering Framework (`v2.2.0`)
 
 Use this skill as a **project-agnostic, defense-in-depth operational runbook** to discover, threat-model, audit, remediate, harden, test, and gate any modern software repository without assuming any fixed technology stack.
 
@@ -54,7 +54,7 @@ Execute all 12 steps in sequence. Detailed entry/exit criteria and evidence spec
 8. **Hardening (`Step 8`):** Enforce fail-closed production startup validators, strict HTTP/CORS/CSP headers, cryptographic key rotation, token family replay revocation, least-privilege DB roles, and non-root runtime configs.
 9. **Automated Security Tests (`Step 9`):** Write and execute deterministic abuse-case and regression tests (authn bypass, tampering, replay, brute-force, IDOR/BOLA, injection, fail-fast config) via `scripts/security-test.{ps1,sh}` and [penetration-testing.md](./references/penetration-testing.md).
 10. **CI/CD Gate (`Step 10`):** Configure or verify least-privilege, commit-SHA-pinned CI/CD security gates (`permissions: {}`, `persist-credentials: false`, fork secret isolation, SBOM integrity, 5-state summary verdict).
-11. **Post-Fix Verify (`Step 11`):** Re-run clean builds, 100% of unit/integration/security regression tests, and all portable scans (`detect-stack`, `secret-scan`, `dependency-audit`, `static-analysis`, `security-test`) to prove zero regressions.
+11. **Post-Fix Verify (`Step 11`):** Re-run clean builds, 100% of unit/integration/security regression tests, **real-process live HTTP checks** (including non-JSON empty `POST /logout`, process kill/restart revocation survival, and `prod` fail-fast startup), and all portable scans (`detect-stack`, `secret-scan`, `dependency-audit`, `static-analysis`, `security-test`) to prove zero regressions.
 12. **Standardized Report (`Step 12`):** Produce factual, redacted deliverables using [templates/standardized-12-section-report.md](./templates/standardized-12-section-report.md) (and specialized templates in `templates/` as requested), documenting all 5 gate states and residual risks honestly.
 
 ---

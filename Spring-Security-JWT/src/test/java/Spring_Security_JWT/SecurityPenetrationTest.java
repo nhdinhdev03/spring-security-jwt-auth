@@ -608,14 +608,20 @@ class SecurityPenetrationTest {
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/api/auth/verify-account")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(Map.of("id", "otpbrute1", "otp", wrongOtp))))
+                    .content(objectMapper.writeValueAsString(Map.of(
+                            "id", "otpbrute1",
+                            "password", "Password123!",
+                            "otp", wrongOtp))))
                     .andExpect(status().isBadRequest());
         }
 
         // 6th attempt WITH THE REAL OTP must now fail because the OTP was deactivated!
         mockMvc.perform(post("/api/auth/verify-account")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("id", "otpbrute1", "otp", realOtp))))
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "otpbrute1",
+                        "password", "Password123!",
+                        "otp", realOtp))))
                 .andExpect(status().isBadRequest());
     }
 
@@ -684,7 +690,10 @@ class SecurityPenetrationTest {
         if (!resetOtp.equals(signupOtp)) {
             mockMvc.perform(post("/api/auth/verify-account")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(Map.of("id", "purposeuser", "otp", resetOtp))))
+                    .content(objectMapper.writeValueAsString(Map.of(
+                            "id", "purposeuser",
+                            "password", "Password123!",
+                            "otp", resetOtp))))
                     .andExpect(status().isBadRequest());
         }
     }
@@ -722,8 +731,11 @@ class SecurityPenetrationTest {
 
         mockMvc.perform(post("/api/auth/verify-account")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("id", "nobody@example.com", "otp", "123456"))))
-                .andExpect(status().isBadRequest());
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "nobody@example.com",
+                        "password", "Password123!",
+                        "otp", "123456"))))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

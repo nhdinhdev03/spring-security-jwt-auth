@@ -6,6 +6,7 @@ When a user shares `https://github.com/nhdinhdev03/spring-security-jwt-auth.git`
 
 | Goal | Read This File First | Standalone? |
 | :--- | :--- | :---: |
+| One-command **`/sec-gate`** shortcut (`fast`, `auth`, `full`, `live`) | [`skills/sec-gate/SKILL.md`](skills/sec-gate/SKILL.md) | Routes to skills below |
 | Fast **Login, Register/OTP, Forgot/Reset Password, JWT, Cookie, Logout** audit & safe fix (any language) | [`skills/auth-security/SKILL.md`](skills/auth-security/SKILL.md) | Yes |
 | Full 12-step **DevSecOps, AppSec, Supply Chain, SBOM, Docker & CI/CD** release gate (polyglot) | [`skills/security-engineering/SKILL.md`](skills/security-engineering/SKILL.md) | Yes |
 | Copy-paste prompts for common security tasks | [`skills/security-engineering/prompts.md`](skills/security-engineering/prompts.md) | — |

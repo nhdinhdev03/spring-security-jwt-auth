@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/JJWT-0.12.7-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="JJWT 0.12.7" />
   <img src="https://img.shields.io/badge/OpenAPI%203-springdoc%202.10.3-85EA2D?style=flat-square&logo=swagger&logoColor=black" alt="OpenAPI 3 springdoc 2.10.3" />
   <img src="https://img.shields.io/badge/CycloneDX-1.6%20SBOM-0A66C2?style=flat-square" alt="CycloneDX 1.6 SBOM" />
-  <img src="https://img.shields.io/badge/Security%20Tests-63%20Passing-10B981?style=flat-square" alt="Security Tests: 63 Passing" />
+  <img src="https://img.shields.io/badge/Security%20Tests-80%20Passing-10B981?style=flat-square" alt="Security Tests: 80 Passing" />
   <a href="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/security-gate.yml"><img src="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/security-gate.yml/badge.svg?branch=main" alt="Enterprise Security Gate" /></a>
   <a href="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/deploy-pages.yml"><img src="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/deploy-pages.yml/badge.svg?branch=main" alt="Deploy GitHub Pages" /></a>
   <a href="https://nhdinhdev03.github.io/spring-security-jwt-auth/"><img src="https://img.shields.io/badge/Live%20Security%20Lab-GitHub%20Pages-38BDF8?style=flat-square&logo=githubpages&logoColor=white" alt="Live Security Lab: GitHub Pages" /></a>
@@ -29,6 +29,7 @@ A reusable, stateless authentication and authorization service built on **Spring
 
 ## Table of Contents
 
+- [Live Proof in 30 Seconds (Real HTTP + Restart)](#live-proof-in-30-seconds-real-http--restart)
 - [Live Interactive Security Lab](#live-interactive-security-lab)
 - [Security Controls Summary](#security-controls-summary)
 - [Authentication & Refresh Rotation Flow](#authentication--refresh-rotation-flow)
@@ -36,10 +37,37 @@ A reusable, stateless authentication and authorization service built on **Spring
 - [Testing & Inspection Tools](#testing--inspection-tools)
 - [Environment Variables Reference](#environment-variables-reference)
 - [API Endpoints (15 Endpoints)](#api-endpoints-15-endpoints)
-- [4-Wave Security Program, 63 Tests & Reports](#4-wave-security-program-63-tests--reports)
-- [Import as a Reusable Security Skill (v2.1.0)](#import-as-a-reusable-security-skill-v210)
+- [4-Wave Security Program, 80 Tests & Reports](#4-wave-security-program-80-tests--reports)
+- [Import as a Reusable Security Skill (v2.2.0)](#import-as-a-reusable-security-skill-v220)
 - [Project Structure](#project-structure)
 - [Operational Notes & Residual Risks](#operational-notes--residual-risks)
+
+---
+
+## Live Proof in 30 Seconds (Real HTTP + Restart)
+
+Beyond JUnit/MockMvc suites, this repository ships a **one-command live verification runner** that boots the **real packaged JAR**, fires live HTTP attacks, **kills and restarts the JVM** against a file-backed DB (with `REDIS_ENABLED=false`), and verifies `prod` fails fast when `SWAGGER_ENABLED=true`:
+
+```powershell
+# Windows PowerShell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/live-verify.ps1
+```
+
+```bash
+# Linux / macOS / Git Bash
+bash scripts/live-verify.sh
+```
+
+| Live Attack Scenario | Real HTTP Result (`JVM #25312 -> #30080`) | Status |
+| :--- | :--- | :---: |
+| **Email pre-registration takeover** (`signup` by squatter -> verify w/ wrong or missing password -> `reset-password`) | Wrong pw: `401` · Missing pw: `400` · Reset sets `verified=true`: `200` · Old squatter pw: `401` · Victim pw: `200` | `PASS` |
+| **Third-party login lockout DoS** (5 bad logins from attacker IP vs valid login from victim IP) | Attacker IP: `429` (`Retry-After: 900s`) · Victim IP: `200` | `PASS` |
+| **OTP quota drain & invalidation** (6 `forgot-password` calls from attacker IP -> `regenerate-otp` -> use **1st** OTP) | Reset capped at `5/6` · Verify quota intact: `200` · First OTP still works: `200` | `PASS` |
+| **Refresh token replay** (rotate `RT_1` -> replay `RT_1` from attacker IP -> call `/users/me`) | Rotate: `200` · Replay: `403` · Active JWT after replay: `401` | `PASS` |
+| **Real JVM kill & restart (no Redis)** (empty non-JSON `POST /logout` -> kill `PID=25312` -> boot `PID=30080` -> replay JWT) | Logout: `200` · Replay on new JVM: `401` · Tampered JWT: `401` | `PASS` |
+| **Production Swagger guard** (`--spring.profiles.active=prod --SWAGGER_ENABLED=true`) | Refuses to start with `Production security fail-fast check failed: ... SWAGGER_ENABLED` | `PASS` |
+
+> **Real bug caught & fixed during live proof:** Empty non-JSON `POST /api/auth/logout` requests (e.g., default PowerShell `Invoke-WebRequest` / form posts) previously hit `HttpMediaTypeNotSupportedException` -> `HTTP 500` **before revoking the JWT**. Fixed in `AuthController.logoutUser` + `GlobalExceptionHandler` (`415`) and locked down by regression test `H-17`. Full captured log & honest scope notes: [docs/security/LIVE_VERIFICATION_EVIDENCE.md](docs/security/LIVE_VERIFICATION_EVIDENCE.md).
 
 ---
 
@@ -61,10 +89,10 @@ A reusable, stateless authentication and authorization service built on **Spring
 
 | Control Area | Implemented Mechanism | Verification |
 | :--- | :--- | :--- |
-| **Hardened Access JWT** (`JJWT 0.12.7`) | Pinned `HS256` (blocks `alg: none` & algorithm swap), minimum 256-bit key, strict validation of `jti`, `iss`, `aud`, `exp` (`30s` skew), and `token_type="access"`, header length cap `<= 4096` chars, **zero-downtime dual-key rotation** (`JWT_SECRET` + `JWT_PREVIOUS_SECRET`), and instant revocation via user generation (`ug`). | `PT-*`, `W1-*` |
-| **Refresh Token Rotation & Replay Defense** | 256-bit `SecureRandom` tokens stored strictly as **SHA-256** hashes in `refreshtoken` (never plaintext). Atomic `markRevokedIfActive` rotation; replaying a consumed token revokes the **entire token family** (`revoked=true`) and increments `TokenStore.ug` to invalidate active access JWTs. | `PT-*`, `W1-*` |
-| **Purpose-Bound 6-Digit OTP** | `SecureRandom` OTPs (`OtpUtil`) bound to `VERIFY_ACCOUNT` or `RESET_PASSWORD` (no cross-purpose reuse), 10-minute default TTL, constant-time comparison (`MessageDigest.isEqual`), auto-deactivated (`active=false`) after **5 failed attempts**. | `PT-*`, `W1-*` |
-| **Brute-Force, Rate Limit & Anti-Enumeration** | `RateLimitFilter` enforces `10 req/min/IP` for OTP and `30 req/min/IP` for Auth (ignores spoofed `X-Forwarded-For` unless `TRUST_FORWARDED_HEADERS=true`). Login locks temporarily for `15 min` (`429 + Retry-After`) after 5 failures without altering `Account.status=1`. Password checks + **dummy BCrypt** prevent timing/status oracles; generic responses on `/regenerate-otp` and `/forgot-password`. | `PT-*`, `W1-*` |
+| **Hardened Access JWT** (`JJWT 0.12.7`) | Pinned `HS256` (blocks `alg: none` & algorithm swap), minimum 256-bit key, strict validation of `jti`, `iss`, `aud`, `exp` (`30s` skew), and `token_type="access"`, header length cap `<= 4096` chars, **zero-downtime dual-key rotation** (`JWT_SECRET` + `JWT_PREVIOUS_SECRET`), and **DB-persisted revocation (`Accounts.token_generation`)** that survives JVM restarts even without Redis (optional Redis backend supported). | `PT-*`, `W1-*`, `H-13` |
+| **Refresh Token Rotation & Replay Defense** | 256-bit `SecureRandom` tokens stored strictly as **SHA-256** hashes in `refreshtoken` (never plaintext). Atomic `markRevokedIfActive` rotation; replaying a consumed token revokes the **entire token family** (`revoked=true`) and increments `Accounts.token_generation` to invalidate active access JWTs. | `PT-*`, `W1-*`, `H-04` |
+| **Purpose-Bound 6-Digit OTP** | `SecureRandom` OTPs (`OtpUtil`) stored as keyed **HMAC-SHA256** digests, bound to `VERIFY_ACCOUNT` or `RESET_PASSWORD` with **isolated quotas per purpose & IP** (5/IP, 15 global), non-destructive issuance (new requests don't cancel valid codes), constant-time check, auto-deactivated after **5 failed attempts**. | `PT-*`, `W1-*`, `H-01`, `H-08`, `H-15` |
+| **Brute-Force, Pre-Reg & Anti-Enumeration** | `RateLimitFilter` enforces `10 req/min/IP` for OTP and `30 req/min/IP` for Auth (right-most trusted proxy hop for `X-Forwarded-For`). Login locks per **`(account + IP)`** (5 failures) plus a higher global ceiling (25) with `429 + Retry-After`. `verify-account` requires matching signup `password`, `reset-password` sets `verified=true`, and stale unverified accounts auto-clean after 24h. | `PT-*`, `W1-*`, `H-07`, `H-11`, `H-12`, `H-14` |
 | **5-Role RBAC, Anti-IDOR & BOPLA** | Auto-seeds `ADMIN`, `USER`, `MANAGER`, `SUPPLIER`, `STAFF` (`SecurityERole`). Restricts 5 admin endpoints and `/actuator/**` to `ROLE_ADMIN`. Blocks cross-account password changes (`403` + `IDOR_ATTEMPT_BLOCKED` audit event), masks `Account.password` and `Verifications.code` (`maskedCode: "******"`), and caps pagination at `MAX_PAGE_SIZE=200`. | `PT-*`, `W1-*` |
 | **Supply Chain & 5-State CI/CD Gate** | `maven-enforcer-plugin 3.6.2` (HTTPS Maven Central, release-only deps, upper-bound convergence), `cyclonedx-maven-plugin 2.9.3` (**CycloneDX 1.6 SBOM**), SHA-256 pinned Maven Wrapper (`3.9.9`), and GitHub Actions workflows pinned to **40-char commit SHAs** with least-privilege permissions. | `W2-*` |
 
@@ -154,10 +182,10 @@ The `prod` profile (`application-prod.properties` + `ProductionSecurityValidator
 - Empty `DB_PASSWORD`, or SQL Server JDBC URL missing `encrypt=true`
 - Missing/weak `JWT_SECRET` (`< 32 bytes / 256-bit`) or `JWT_ALLOW_EPHEMERAL_SECRET=true`
 - Empty `CORS_ALLOWED_ORIGINS` or wildcard `*`
-- `AUTH_OTP_EXPOSE_IN_DEV=true`, or missing `MAIL_HOST` when OTP verification is enabled
+- `AUTH_OTP_EXPOSE_IN_DEV=true`, `SWAGGER_ENABLED=true` (`springdoc.swagger-ui.enabled` / `springdoc.api-docs.enabled`), or missing `MAIL_HOST` when OTP verification is enabled
 - Disables Swagger UI, `/v3/api-docs`, H2 Console, and removes `/index.html` from `APP_PUBLIC_PATHS`
 
-### 4. Build, Run 63 Security Tests & Generate CycloneDX 1.6 SBOM
+### 4. Build, Run 80 Security Tests & Generate CycloneDX 1.6 SBOM
 
 ```bash
 ./mvnw -B clean package
@@ -247,7 +275,7 @@ All 15 endpoints are verified directly against the 5 controllers (`AuthControlle
 | # | Method | Path | Access | Request Body / Query Params | Response & Security Notes |
 | :-: | :--- | :--- | :--- | :--- | :--- |
 | 1 | `POST` | `/api/auth/signup` | Public | `id` (3–50 chars, `^[a-zA-Z0-9._-]{3,50}$`), `email` (max 350), `password` (8–64 chars, upper/lower/digit/special); optional `fullname` (max 100), `phone` (10–15 digits), `gender`, `role` | `MessageResponse` — blocks non-admin role escalation (`403`), normalizes email |
-| 2 | `POST` | `/api/auth/verify-account` | Public | `id` (username/email, max 350), `otp` (max 12 chars) | `MessageResponse` — SHA-256 hashed OTP at rest, constant-time check, locks after 5 failed attempts |
+| 2 | `POST` | `/api/auth/verify-account` | Public | `id` (username/email, max 350), `password` (max 128, must match signup password), `otp` (max 12 chars) | `MessageResponse` — prevents email pre-registration takeover (`401` on wrong pw), HMAC-SHA256 OTP at rest, constant-time check, locks after 5 failed attempts |
 | 3 | `PUT` | `/api/auth/regenerate-otp` | Public | `email` | `MessageResponse` — neutral anti-enumeration response, deactivates prior OTPs |
 | 4 | `POST` | `/api/auth/signin` | Public | `id` (username/phone/email, max 350), `password` (max 128) | `JwtResponseDTO` (`token`, `refreshToken`, `roles`) — dummy BCrypt anti-timing oracle, `429 + Retry-After` lockout |
 | 5 | `POST` | `/api/auth/refreshtoken` | Public | `refreshToken` | `TokenRefreshResponse` — single-use SHA-256 rotation; replay revokes entire family & `ug++` (`403`) |
@@ -264,9 +292,9 @@ All 15 endpoints are verified directly against the 5 controllers (`AuthControlle
 
 ---
 
-## 4-Wave Security Program, 63 Tests & Reports
+## 4-Wave Security Program, 80 Tests & Reports
 
-All controls are verified across **4 waves** with **63 automated JUnit 5 tests** (`0` failures, `0` errors):
+All controls are verified across **4 waves + hardening enhancements** with **80 automated JUnit 5 tests** (`0` failures, `0` errors) plus **live standalone JAR verification**:
 
 | Wave | Test Suite / Scope | Tests | Reports & Artifacts |
 | :--- | :--- | :---: | :--- |
@@ -275,19 +303,21 @@ All controls are verified across **4 waves** with **63 automated JUnit 5 tests**
 | **Wave 2 — Supply Chain & SBOM** | `Wave2SupplyChainVerificationTest` (`W2-DEP-01`, `W2-GHA-01`, `W2-SBOM-01`, `W2-INT-01`): Boot 3.5.16, JJWT 0.12.7, Enforcer, CycloneDX 1.6 SBOM, 40-char SHA CI gate | `4` | [DEPENDENCY_SECURITY_REPORT.md](docs/security/DEPENDENCY_SECURITY_REPORT.md) · [SOFTWARE_SUPPLY_CHAIN_REPORT.md](docs/security/SOFTWARE_SUPPLY_CHAIN_REPORT.md) · [SBOM_REPORT.md](docs/security/SBOM_REPORT.md) · [sbom-cyclonedx.json](security-reports/sbom-cyclonedx.json) |
 | **Wave 3 — Threat Model & Resilience** | `Wave3ResilienceVerificationTest` (`W3-DB-01`, `W3-BKP-01`, `W3-AUDIT-01`): Least-privilege DB DDL denial, AES-256-GCM backup/restore drill, audit log masking | `3` | [THREAT_MODEL.md](docs/security/THREAT_MODEL.md) · [INFRASTRUCTURE_HARDENING_CHECKLIST.md](docs/security/INFRASTRUCTURE_HARDENING_CHECKLIST.md) · [RANSOMWARE_RECOVERY_PLAN.md](docs/security/RANSOMWARE_RECOVERY_PLAN.md) · [INCIDENT_RESPONSE_PLAYBOOK.md](docs/security/INCIDENT_RESPONSE_PLAYBOOK.md) · [SECURITY_DEFENSE_ARCHITECTURE.md](docs/security/SECURITY_DEFENSE_ARCHITECTURE.md) · [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) |
 | **Wave 4 — Reusable Security Skill** | `Wave4PortabilityVerificationTest` (`W4-PORT-01..W4-PORT-06`): Cross-stack portability, `rules.tsv` (45 rules), `run-all` orchestrator & standalone `auth-security` skill self-integrity | `6` | [PORTABILITY_VALIDATION_REPORT.md](docs/security/PORTABILITY_VALIDATION_REPORT.md) · [skills/security-engineering/SKILL.md](skills/security-engineering/SKILL.md) · [skills/auth-security/SKILL.md](skills/auth-security/SKILL.md) |
+| **Hardening Enhancements (`H-01..H-17`)** | `HardeningEnhancementsTest`: Flyway V1–V3, HMAC OTP, CSP, Redis backend, pre-reg takeover, stale account cleanup, persisted `token_generation`, `(account+IP)` lockout, isolated OTP quotas, Swagger prod guard, empty non-JSON `POST /logout` + `415` | `17` | [LIVE_VERIFICATION_EVIDENCE.md](docs/security/LIVE_VERIFICATION_EVIDENCE.md) · [`scripts/live-verify.ps1`](scripts/live-verify.ps1) |
 | **E2E & Context** | `AuthIntegrationTest` (`2`) + `DemoApplicationTests` (`1`): Full auth lifecycle, OpenAPI 3 & Spring context wiring | `3` | [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md) |
-| **TOTAL** | **7 automated test suites — Release Gate Passed** | **`63`** | [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) |
+| **TOTAL** | **8 automated test suites — Release Gate Passed** | **`80`** | [SECURITY_DOCS_INDEX.md](docs/security/SECURITY_DOCS_INDEX.md) · [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) · [LIVE_VERIFICATION_EVIDENCE.md](docs/security/LIVE_VERIFICATION_EVIDENCE.md) |
 
 ---
 
-## Import as a Reusable Security Skill (v2.1.0)
+## Import as a Reusable Security Skill (v2.2.0)
 
-This repository ships **two standalone, zero-coupling AI agent skills** (auto-discovered by Antigravity via `.agents/skills.json`, and copyable into Claude Code, Cursor, Codex, or GitHub Copilot):
+This repository ships **three Antigravity slash-command skills** (auto-discovered via `.agents/skills.json`, and copyable into Claude Code, Cursor, Codex, or GitHub Copilot):
 
-| Skill Package | Best For | Structure |
+| Skill Package / Command | Best For | Structure |
 | :--- | :--- | :--- |
-| **[`skills/auth-security/`](skills/auth-security/SKILL.md)** (`v1.0.0`) | Fast, low-token **Login / Register / OTP / Forgot-Reset / JWT / Cookie** audits in **any language** | Compact 4-phase orchestrator + 4 Pass/Fail checklists (`LOGIN-*`, `REG-*`, `RST-*`, `SES-*`) + `templates/audit-report.md` |
-| **[`skills/security-engineering/`](skills/security-engineering/README.md)** (`v2.1.0`) | Full 12-step **DevSecOps, AppSec, Supply Chain, SBOM, Docker & CI/CD** release gating | 6 lazy-loaded stack adapters + 45 cross-OS rules (`rules.tsv`) + 12 paired `.ps1`/`.sh` scripts + `prompts.md` |
+| **[`skills/sec-gate/`](skills/sec-gate/SKILL.md)** (`/sec-gate`) | One-command shortcut for everyone (`fast`, `auth`, `full`, `live`) returning a 5-state gate table | Thin orchestrator routing to `auth-security` & `security-engineering` |
+| **[`skills/auth-security/`](skills/auth-security/SKILL.md)** (`/auth-security`, `v1.1.0`) | Fast, low-token **Login / Register / OTP / Forgot-Reset / JWT / Cookie** audits in **any language** | Compact 4-phase orchestrator + 4 Pass/Fail checklists (`LOGIN-*`, `REG-*` incl. `REG-08`, `RST-*` incl. `RST-09`, `SES-*`) + `templates/audit-report.md` |
+| **[`skills/security-engineering/`](skills/security-engineering/README.md)** (`/security-engineering`, `v2.2.0`) | Full 12-step **DevSecOps, AppSec, Supply Chain, SBOM, Docker & CI/CD** release gating | 6 lazy-loaded stack adapters + 46 cross-OS rules (`rules.tsv`) + 12 paired `.ps1`/`.sh` scripts + `prompts.md` |
 
 - **One-command Auth Audit Prompt (`skills/auth-security/`):** `Read skills/auth-security/SKILL.md. Auto-discover our stack and auth endpoints, audit against only the relevant checklists/ rules (Safe-Edit: preserve API contracts), fix Critical/High issues, add tests, and report using templates/audit-report.md.`
 

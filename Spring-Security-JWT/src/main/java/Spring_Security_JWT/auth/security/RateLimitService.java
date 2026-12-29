@@ -22,6 +22,7 @@ public class RateLimitService {
     private static final String REDIS_RATE_PREFIX = "auth:rl:ip:";
     private static final String REDIS_FAIL_PREFIX = "auth:rl:fail:";
     private static final String REDIS_LOCK_PREFIX = "auth:rl:lock:";
+    private static final String REDIS_OTP_REQ_PREFIX = "auth:rl:otpreq:";
 
     // Atomic fixed-window counter: returns {count, remainingTtlMs}.
     private static final DefaultRedisScript<List> RATE_LIMIT_LUA = new DefaultRedisScript<>(
@@ -69,6 +70,9 @@ public class RateLimitService {
     @Value("${app.auth.login-max-attempts:5}")
     private int loginMaxAttempts;
 
+    @Value("${app.auth.login-global-max-attempts:25}")
+    private int loginGlobalMaxAttempts;
+
     @Value("${app.auth.lockout-minutes:15}")
     private int lockoutMinutes;
 
@@ -80,6 +84,7 @@ public class RateLimitService {
 
     private final ConcurrentHashMap<String, WindowState> ipBuckets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, WindowState> loginFailureBuckets = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, WindowState> otpRequestBuckets = new ConcurrentHashMap<>();
 
     public RateLimitDecision checkEndpointRate(String clientIp, String endpointKey, boolean otpEndpoint) {
         if (!rateLimitEnabled) {
@@ -125,7 +130,22 @@ public class RateLimitService {
         if (!StringUtils.hasText(identifier)) {
             return new RateLimitDecision(true, 0L);
         }
-        String key = normalizeKey(identifier);
+        return checkBucketLockout(normalizeKey(identifier));
+    }
+
+    public RateLimitDecision checkLoginLockout(String identifier, String clientIp) {
+        if (!StringUtils.hasText(identifier)) {
+            return new RateLimitDecision(true, 0L);
+        }
+        String pairKey = buildLoginPairKey(identifier, clientIp);
+        RateLimitDecision pairDecision = checkBucketLockout(pairKey);
+        if (!pairDecision.allowed()) {
+            return pairDecision;
+        }
+        return checkBucketLockout(normalizeKey(identifier));
+    }
+
+    private RateLimitDecision checkBucketLockout(String key) {
         if (redisTemplate != null) {
             String lockKey = REDIS_LOCK_PREFIX + key;
             if (Boolean.TRUE.equals(redisTemplate.hasKey(lockKey))) {
@@ -153,14 +173,25 @@ public class RateLimitService {
         if (!StringUtils.hasText(identifier)) {
             return;
         }
+        recordBucketFailure(normalizeKey(identifier), loginMaxAttempts);
+    }
+
+    public void recordLoginFailure(String identifier, String clientIp) {
+        if (!StringUtils.hasText(identifier)) {
+            return;
+        }
+        recordBucketFailure(buildLoginPairKey(identifier, clientIp), loginMaxAttempts);
+        recordBucketFailure(normalizeKey(identifier), Math.max(loginMaxAttempts, loginGlobalMaxAttempts));
+    }
+
+    private void recordBucketFailure(String key, int maxAttempts) {
         long lockoutWindowMs = lockoutMinutes * ONE_MINUTE_MS;
-        String key = normalizeKey(identifier);
         if (redisTemplate != null) {
             redisTemplate.execute(
                     LOGIN_FAILURE_LUA,
                     List.of(REDIS_FAIL_PREFIX + key, REDIS_LOCK_PREFIX + key),
                     Long.toString(lockoutWindowMs),
-                    Integer.toString(loginMaxAttempts));
+                    Integer.toString(maxAttempts));
             return;
         }
         evictIfOversized(loginFailureBuckets, lockoutWindowMs);
@@ -174,7 +205,7 @@ public class RateLimitService {
                 state.lockedUntilMs = 0L;
             }
             state.count++;
-            if (state.count >= loginMaxAttempts) {
+            if (state.count >= maxAttempts) {
                 state.lockedUntilMs = now + lockoutWindowMs;
             }
         }
@@ -189,6 +220,69 @@ public class RateLimitService {
             }
             loginFailureBuckets.remove(key);
         }
+    }
+
+    public void clearLoginFailures(String identifier, String clientIp) {
+        if (!StringUtils.hasText(identifier)) {
+            return;
+        }
+        clearLoginFailures(buildLoginPairKey(identifier, clientIp));
+        clearLoginFailures(identifier);
+    }
+
+    public void clearAllLoginFailuresForAccount(String identifier, String clientIp) {
+        if (!StringUtils.hasText(identifier)) {
+            return;
+        }
+        String key = normalizeKey(identifier);
+        clearLoginFailures(key);
+        if (StringUtils.hasText(clientIp)) {
+            clearLoginFailures(buildLoginPairKey(identifier, clientIp));
+        }
+        String prefix = key + "|ip:";
+        loginFailureBuckets.keySet().removeIf(k -> k.startsWith(prefix));
+    }
+
+    public boolean tryConsumeOtpRequestSlot(
+            String purpose, String accountId, String clientIp, int maxRequests, int windowMinutes) {
+        if (!StringUtils.hasText(purpose) || !StringUtils.hasText(accountId)) {
+            return false;
+        }
+        long windowMs = Math.max(1, windowMinutes) * ONE_MINUTE_MS;
+        int effectiveLimit = Math.max(1, maxRequests);
+        String normalizedIp = StringUtils.hasText(clientIp) ? clientIp.trim() : "unknown";
+        String key = purpose.trim().toUpperCase(Locale.ROOT) + "|" + normalizeKey(accountId) + "|ip:" + normalizedIp;
+
+        if (redisTemplate != null) {
+            @SuppressWarnings("unchecked")
+            List<Object> res = redisTemplate.execute(
+                    RATE_LIMIT_LUA,
+                    List.of(REDIS_OTP_REQ_PREFIX + key),
+                    Long.toString(windowMs));
+            if (res != null && !res.isEmpty()) {
+                return ((Number) res.get(0)).longValue() <= effectiveLimit;
+            }
+        }
+        evictIfOversized(otpRequestBuckets, windowMs);
+        long now = System.currentTimeMillis();
+        WindowState state = otpRequestBuckets.computeIfAbsent(key, k -> new WindowState(now));
+        synchronized (state) {
+            if (now - state.windowStartMs >= windowMs) {
+                state.windowStartMs = now;
+                state.count = 1;
+                return true;
+            }
+            if (state.count >= effectiveLimit) {
+                return false;
+            }
+            state.count++;
+            return true;
+        }
+    }
+
+    private String buildLoginPairKey(String identifier, String clientIp) {
+        String normalizedIp = StringUtils.hasText(clientIp) ? clientIp.trim() : "unknown";
+        return normalizeKey(identifier) + "|ip:" + normalizedIp;
     }
 
     void setRedisTemplateForTesting(StringRedisTemplate redisTemplate) {
@@ -223,6 +317,7 @@ public class RateLimitService {
     public void resetAll() {
         ipBuckets.clear();
         loginFailureBuckets.clear();
+        otpRequestBuckets.clear();
     }
 
     private String normalizeKey(String identifier) {

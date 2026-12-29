@@ -9,5 +9,6 @@
 - [ ] **No Sensitive Payload Claims:** Passwords, raw secrets, PII beyond minimal subject/identifier, and internal DB secrets are excluded from JWT claims.
 - [ ] **Refresh Token Hashing:** Refresh tokens have >= 256 bits of `SecureRandom` entropy and are stored hashed (`SHA-256`) in persistent storage—never plaintext.
 - [ ] **Atomic Rotation & Reuse Detection:** Refreshing consumes the current token atomically; replaying an already-consumed token revokes the entire token family and active user sessions.
-- [ ] **Lifecycle Revocation:** Logout revokes `jti` + refresh token; password change, password reset, and account lock/disable immediately invalidate all outstanding access and refresh tokens for that user.
+- [ ] **Lifecycle Revocation & Restart Persistence:** Logout revokes `jti` + refresh token (and accepts empty non-JSON `POST /logout` bodies cleanly, mapping bad `Content-Type` to `415` instead of `500`); user token generation (`ug`) is **persisted in DB** (or mandatory Redis) so restarts never revive logged-out JWTs; password change, password reset, and account lock/disable invalidate all outstanding tokens immediately.
+- [ ] **Production API Docs Guard:** Startup validator fails fast in `prod` if `swagger-ui.enabled` or `api-docs.enabled` is `true`.
 - [ ] **Log & Error Hygiene:** Raw JWTs and refresh tokens are never written to application logs or echoed in error messages.

@@ -8,7 +8,7 @@ description: >-
   login, signup, OTP, password reset, JWT, cookie, or logout security.
 ---
 
-# Auth Security Skill (`v1.0.0`)
+# Auth Security Skill (`v1.1.0`)
 
 A lightweight, **project-agnostic** orchestrator for auditing and safely hardening authentication flows in **any repository** and with **any AI coding agent**.
 
@@ -64,6 +64,8 @@ Do **not** report completion until every applicable item below is executed and v
    - Oversized JSON body (`> 64–256 KB`) and oversized password (`> 128` chars) rejected before expensive hashing (`scrypt`/`Argon2`/`BCrypt`).
    - Security headers present: `CSP`, `HSTS` (HTTPS/prod), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store`; no raw `refreshToken` echoed in JSON when using an `HttpOnly` cookie.
    - Persistent auth store handles concurrent writes atomically (DB transaction/lock or mutex + atomic temp-file rename; flag JSON file stores as non-production).
-3. **Project Build, Suite & Security Scans:**
+3. **Project Build, Suite, Live HTTP & Security Scans:**
+   - Verify against the **real packaged server** (not mocks only): empty/non-JSON `POST /logout` revokes tokens (`200`, never `500`), real process **kill & restart** preserves token revocation (DB-persisted `ug` or Redis), and `prod` fails fast on `SWAGGER_ENABLED=true` / missing secrets.
+   - Generate test secrets/passwords at runtime via CSPRNG (never commit hardcoded credential literals in verification scripts).
    - Run the project's full test + build + integrity suite **plus** secret/dependency audit (`npm audit --omit=dev`, `run-all.{ps1,sh}`, or Maven/Gradle equivalents).
    - Output the completed report using the exact structure in [templates/audit-report.md](./templates/audit-report.md). If any check is `FAIL`, fix it and re-run before finishing.

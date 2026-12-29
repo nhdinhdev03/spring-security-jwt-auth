@@ -108,11 +108,12 @@ class AuthIntegrationTest {
 
         String signupOtp = objectMapper.readTree(signupRes.getResponse().getContentAsString()).get("otp").asText();
 
-        // 3. Verify account with OTP
+        // 3. Verify account with OTP + signup password
         mockMvc.perform(post("/api/auth/verify-account")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                         "id", "user1",
+                        "password", "Password123!",
                         "otp", signupOtp))))
                 .andExpect(status().isOk());
 

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import Spring_Security_JWT.auth.security.services.RefreshTokenService;
+import Spring_Security_JWT.modules.account.AccountDAO;
 
 @Component
 public class TokenStore {
@@ -24,6 +25,9 @@ public class TokenStore {
 
     @Autowired(required = false)
     private StringRedisTemplate redisTemplate;
+
+    @Autowired(required = false)
+    private AccountDAO accountDAO;
 
     @Value("${app.jwt.expiration-ms:${bezkoder.app.jwtExpirationMs:900000}}")
     private long jwtExpirationMs;
@@ -92,12 +96,19 @@ public class TokenStore {
         if (!StringUtils.hasText(userId)) {
             return 0L;
         }
+        long dbGen = 0L;
+        if (accountDAO != null) {
+            dbGen = accountDAO.findTokenGenerationById(userId).orElse(0L);
+        }
         if (redisTemplate != null) {
             String raw = redisTemplate.opsForValue().get(REDIS_USER_GEN_PREFIX + userId);
             if (!StringUtils.hasText(raw)) {
-                return 0L;
+                return dbGen;
             }
-            return Long.parseLong(raw.trim());
+            return Math.max(dbGen, Long.parseLong(raw.trim()));
+        }
+        if (accountDAO != null) {
+            return dbGen;
         }
         AtomicLong gen = userTokenGenerations.get(userId);
         return gen != null ? gen.get() : 0L;
@@ -107,14 +118,25 @@ public class TokenStore {
         if (!StringUtils.hasText(userId)) {
             return 0L;
         }
-        if (redisTemplate != null) {
-            Long next = redisTemplate.opsForValue().increment(REDIS_USER_GEN_PREFIX + userId);
-            return next != null ? next : 0L;
-        }
         String activeToken = tokenMap.remove(userId);
-        if (activeToken != null) {
+        if (activeToken != null && redisTemplate == null) {
             Date exp = expiryMap.remove(activeToken);
             revokedTokens.put(activeToken, exp != null ? exp : new Date(System.currentTimeMillis() + jwtExpirationMs));
+        }
+        long dbNext = 0L;
+        if (accountDAO != null) {
+            int updated = accountDAO.incrementTokenGeneration(userId);
+            if (updated > 0) {
+                dbNext = accountDAO.findTokenGenerationById(userId).orElse(0L);
+            }
+        }
+        if (redisTemplate != null) {
+            Long next = redisTemplate.opsForValue().increment(REDIS_USER_GEN_PREFIX + userId);
+            long redisNext = next != null ? next : 0L;
+            return Math.max(dbNext, redisNext);
+        }
+        if (accountDAO != null) {
+            return dbNext;
         }
         return userTokenGenerations.computeIfAbsent(userId, k -> new AtomicLong(0L)).incrementAndGet();
     }

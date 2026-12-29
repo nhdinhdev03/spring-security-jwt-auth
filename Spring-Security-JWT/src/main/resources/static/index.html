@@ -751,7 +751,7 @@
         const resetSecret = getSessionSampleSecret("reset");
         const presets = {
           "POST /api/auth/signup": { id: uid, email: mail, password: baseSecret },
-          "POST /api/auth/verify-account": { id: uid, otp: state.lastOtp || "000000" },
+          "POST /api/auth/verify-account": { id: uid, password: pass, otp: state.lastOtp || "000000" },
           "POST /api/auth/signin": { id: uid, password: baseSecret },
           "PUT /api/auth/change-password": {
             id: uid,
@@ -1151,7 +1151,7 @@
           await executeRequest({
             method: "POST",
             path: "/api/auth/verify-account",
-            body: JSON.stringify({ id: uid, otp }, null, 2),
+            body: JSON.stringify({ id: uid, password: pass, otp }, null, 2),
             useAuth: false
           });
 

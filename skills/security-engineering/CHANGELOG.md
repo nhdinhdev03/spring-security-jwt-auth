@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [2.2.0] - 2026-12-29
+
+### Added
+- **Static Rule `JAVA-CFG-006` (`MEDIUM`, `rules.tsv` -> 46 rules):** Flags `springdoc.swagger-ui.enabled=true` or `springdoc.api-docs.enabled=true` hardcoded in `prod`/`production` configuration files.
+- **Real-Process Verification Guidance (`SKILL.md`, `checklists/jwt-review.md`, `adapters/java-spring-boot.md`):** Adds explicit verification gates for DB-persisted token generation surviving JVM restarts without Redis, empty non-JSON `POST /logout` resilience (`415` error mapping instead of `500`), `(account + IP)` composite login lockout, isolated OTP quotas with non-destructive issuance, email pre-registration defense, and production Swagger fail-fast validation.
+
+---
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

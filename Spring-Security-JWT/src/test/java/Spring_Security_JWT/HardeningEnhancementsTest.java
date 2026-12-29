@@ -48,8 +48,10 @@ import Spring_Security_JWT.auth.repository.RefreshTokenRepository;
 import Spring_Security_JWT.auth.security.RateLimitFilter;
 import Spring_Security_JWT.auth.security.RateLimitService;
 import Spring_Security_JWT.auth.security.services.RefreshTokenService;
+import Spring_Security_JWT.auth.security.services.UnverifiedAccountCleanupService;
 import Spring_Security_JWT.modules.account.Account;
 import Spring_Security_JWT.modules.account.AccountDAO;
+import Spring_Security_JWT.modules.accountRole.AccountRoleDAO;
 import Spring_Security_JWT.modules.verification.Verifications;
 import Spring_Security_JWT.modules.verification.VerificationsDAO;
 
@@ -82,6 +84,12 @@ class HardeningEnhancementsTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private UnverifiedAccountCleanupService unverifiedAccountCleanupService;
+
+    @Autowired
+    private AccountRoleDAO accountRoleDAO;
 
     @BeforeEach
     void resetState() {
@@ -126,10 +134,11 @@ class HardeningEnhancementsTest {
         assertThat(verificationsDAO.findByAccountId("otplimit1")).hasSize(rowsBefore);
         assertThat(accountDAO.findById("otplimit1").orElseThrow().getOtpRequestCount()).isEqualTo(5);
 
-        // Moving windowStart past cutoff allows reset via atomic UPDATE.
+        // Moving windowStart past cutoff and clearing per-IP bucket simulates window expiry.
         Account acc = accountDAO.findById("otplimit1").orElseThrow();
         acc.setOtpWindowStart(LocalDateTime.now().minusMinutes(20));
         accountDAO.saveAndFlush(acc);
+        rateLimitService.resetAll();
 
         MvcResult afterWindow = mockMvc.perform(put("/api/auth/regenerate-otp")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -222,7 +231,10 @@ class HardeningEnhancementsTest {
 
         mockMvc.perform(post("/api/auth/verify-account")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("id", "logoutref", "otp", otp))))
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "logoutref",
+                        "password", "Password123!",
+                        "otp", otp))))
                 .andExpect(status().isOk());
 
         MvcResult login = mockMvc.perform(post("/api/auth/signin")
@@ -304,12 +316,12 @@ class HardeningEnhancementsTest {
     }
 
     @Test
-    @DisplayName("H-06: Flyway applies versioned V1 and V2 migrations successfully under Hibernate validate")
+    @DisplayName("H-06: Flyway applies versioned V1, V2, and V3 migrations successfully under Hibernate validate")
     void h06_flywayAppliedV1AndV2Migrations() {
         List<String> versions = jdbcTemplate.queryForList(
                 "SELECT \"version\" FROM \"flyway_schema_history\" WHERE \"success\" = TRUE AND \"version\" IS NOT NULL ORDER BY \"installed_rank\"",
                 String.class);
-        assertThat(versions).containsExactly("1", "2");
+        assertThat(versions).containsExactly("1", "2", "3");
     }
 
     @Test
@@ -398,5 +410,281 @@ class HardeningEnhancementsTest {
                         props, valid, "auth_app", "StrongPass#1", "https://app.example.com", false, true, "smtp.example.com")
                         .validate())
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("H-11: verify-account requires matching signup password and reset-password marks squatted account verified")
+    void h11_blocksEmailPreRegistrationTakeover() throws Exception {
+        MvcResult signup = mockMvc.perform(post("/api/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "squatter",
+                        "email", "victim@example.com",
+                        "password", "AttackerPass#1"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String verifyOtp = objectMapper.readTree(signup.getResponse().getContentAsString()).path("otp").asText();
+
+        // Missing password -> 400
+        mockMvc.perform(post("/api/auth/verify-account")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("id", "victim@example.com", "otp", verifyOtp))))
+                .andExpect(status().isBadRequest());
+
+        // Victim enters OTP with their own (non-matching) password -> 401, account stays unverified, OTP attempt untouched
+        mockMvc.perform(post("/api/auth/verify-account")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "victim@example.com",
+                        "password", "VictimPass#1",
+                        "otp", verifyOtp))))
+                .andExpect(status().isUnauthorized());
+        assertThat(accountDAO.findById("squatter").orElseThrow().getVerified()).isFalse();
+        assertThat(verificationsDAO.findByAccountId("squatter").get(0).getAttemptCount()).isZero();
+
+        // Victim uses forgot-password -> reset-password -> replaces password, marks verified=true, and deactivates verify OTP
+        MvcResult forgot = mockMvc.perform(put("/api/auth/forgot-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("email", "victim@example.com"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String resetOtp = objectMapper.readTree(forgot.getResponse().getContentAsString()).path("otp").asText();
+
+        mockMvc.perform(put("/api/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "email", "victim@example.com",
+                        "code", resetOtp,
+                        "newPassword", "VictimRealPass#2026"))))
+                .andExpect(status().isOk());
+
+        Account recovered = accountDAO.findById("squatter").orElseThrow();
+        assertThat(recovered.getVerified()).isTrue();
+        assertThat(verificationsDAO.findByAccountIdAndPurposeAndActiveTrueOrderByCreatedAtDesc(
+                "squatter", Verifications.PURPOSE_VERIFY_ACCOUNT)).isEmpty();
+
+        // Victim can sign in with new password; attacker password fails.
+        mockMvc.perform(post("/api/auth/signin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "victim@example.com",
+                        "password", "AttackerPass#1"))))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/signin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "victim@example.com",
+                        "password", "VictimRealPass#2026"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("H-12: Expired unverified accounts are cleaned up while fresh unverified and verified accounts remain")
+    void h12_cleanupDeletesOnlyExpiredUnverifiedAccounts() throws Exception {
+        for (String id : List.of("staleunver", "freshunver", "oldverified")) {
+            mockMvc.perform(post("/api/auth/signup")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of(
+                            "id", id,
+                            "email", id + "@example.com",
+                            "password", "Password123!"))))
+                    .andExpect(status().isOk());
+        }
+        Date oldDate = Date.from(java.time.Instant.now().minus(java.time.Duration.ofHours(30)));
+        Account stale = accountDAO.findById("staleunver").orElseThrow();
+        stale.setCreatedDate(oldDate);
+        accountDAO.saveAndFlush(stale);
+
+        Account oldVerified = accountDAO.findById("oldverified").orElseThrow();
+        oldVerified.setCreatedDate(oldDate);
+        oldVerified.setVerified(true);
+        accountDAO.saveAndFlush(oldVerified);
+
+        int deleted = unverifiedAccountCleanupService.cleanupExpiredUnverifiedAccounts(24L);
+        assertThat(deleted).isEqualTo(1);
+        assertThat(accountDAO.findById("staleunver")).isEmpty();
+        assertThat(verificationsDAO.findByAccountId("staleunver")).isEmpty();
+        assertThat(accountDAO.findById("freshunver")).isPresent();
+        assertThat(accountDAO.findById("oldverified")).isPresent();
+    }
+
+    @Test
+    @DisplayName("H-13: JWT revocation survives in-memory restart without Redis via persisted Accounts.token_generation")
+    void h13_jwtRevocationPersistsInDatabaseWithoutRedis() throws Exception {
+        MvcResult signup = mockMvc.perform(post("/api/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "persistug",
+                        "email", "persistug@example.com",
+                        "password", "Password123!"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String otp = objectMapper.readTree(signup.getResponse().getContentAsString()).path("otp").asText();
+        mockMvc.perform(post("/api/auth/verify-account")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "persistug",
+                        "password", "Password123!",
+                        "otp", otp))))
+                .andExpect(status().isOk());
+
+        MvcResult login = mockMvc.perform(post("/api/auth/signin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "persistug",
+                        "password", "Password123!"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String jwt = objectMapper.readTree(login.getResponse().getContentAsString()).path("token").asText();
+
+        assertThat(accountDAO.findTokenGenerationById("persistug").orElse(0L)).isZero();
+
+        mockMvc.perform(post("/api/auth/logout")
+                .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk());
+        assertThat(accountDAO.findTokenGenerationById("persistug").orElse(0L)).isEqualTo(1L);
+
+        // Simulate full application restart with zero in-memory revocation state and no Redis.
+        tokenStore.resetAll();
+
+        mockMvc.perform(get("/users/me")
+                .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("H-14: Login lockout scopes to (account, IP) with a higher global aggregate threshold")
+    void h14_loginLockoutUsesAccountPlusIpWithGlobalCeiling() {
+        ReflectionTestUtils.setField(rateLimitService, "loginMaxAttempts", 5);
+        ReflectionTestUtils.setField(rateLimitService, "loginGlobalMaxAttempts", 25);
+
+        // Attacker IP fails 5 times -> attacker IP is locked, legitimate IP is NOT locked.
+        for (int i = 0; i < 5; i++) {
+            rateLimitService.recordLoginFailure("alice", "203.0.113.10");
+        }
+        assertThat(rateLimitService.checkLoginLockout("alice", "203.0.113.10").allowed()).isFalse();
+        assertThat(rateLimitService.checkLoginLockout("alice", "198.51.100.20").allowed()).isTrue();
+
+        // Distributed spray across 4 more IPs (5 * 5 = 25 total) hits the global ceiling even for a fresh IP.
+        for (int ipIdx = 1; ipIdx <= 4; ipIdx++) {
+            for (int i = 0; i < 5; i++) {
+                rateLimitService.recordLoginFailure("alice", "203.0.113." + (20 + ipIdx));
+            }
+        }
+        assertThat(rateLimitService.checkLoginLockout("alice", "198.51.100.99").allowed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("H-15: OTP quotas isolate by purpose and IP, and new OTP requests do not invalidate existing valid OTPs")
+    void h15_otpQuotasIsolatedAndNonDestructive() throws Exception {
+        MvcResult signup = mockMvc.perform(post("/api/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "otpiso",
+                        "email", "otpiso@example.com",
+                        "password", "Password123!"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String initialVerifyOtp = objectMapper.readTree(signup.getResponse().getContentAsString()).path("otp").asText();
+
+        // Exhaust RESET_PASSWORD quota (5 requests) from default IP.
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(put("/api/auth/forgot-password")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("email", "otpiso@example.com"))))
+                    .andExpect(status().isOk());
+        }
+        assertThat(accountDAO.findById("otpiso").orElseThrow().getResetOtpRequestCount()).isEqualTo(5);
+        assertThat(accountDAO.findById("otpiso").orElseThrow().getOtpRequestCount()).isEqualTo(1);
+
+        // VERIFY_ACCOUNT regenerate still works AND does NOT invalidate initialVerifyOtp!
+        MvcResult regen = mockMvc.perform(put("/api/auth/regenerate-otp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("email", "otpiso@example.com"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String secondVerifyOtp = objectMapper.readTree(regen.getResponse().getContentAsString()).path("otp").asText();
+        assertThat(secondVerifyOtp).hasSize(6);
+
+        // First OTP is still accepted, and consuming it deactivates remaining verify OTPs.
+        mockMvc.perform(post("/api/auth/verify-account")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "otpiso",
+                        "password", "Password123!",
+                        "otp", initialVerifyOtp))))
+                .andExpect(status().isOk());
+        assertThat(verificationsDAO.findByAccountIdAndPurposeAndActiveTrueOrderByCreatedAtDesc(
+                "otpiso", Verifications.PURPOSE_VERIFY_ACCOUNT)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("H-16: ProductionSecurityValidator rejects SWAGGER_ENABLED=true / api-docs enabled in production")
+    void h16_prodValidatorBlocksSwagger() {
+        var props = new Spring_Security_JWT.auth.security.jwt.JwtProperties();
+        props.setAllowEphemeralSecret(false);
+        props.setSecret("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
+        String validUrl = "jdbc:sqlserver://db.internal:1433;databaseName=auth;encrypt=true;trustServerCertificate=false";
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                new Spring_Security_JWT.auth.security.ProductionSecurityValidator(
+                        props, validUrl, "auth_app", "StrongPass#1", "https://app.example.com",
+                        false, true, "smtp.example.com", true, false).validate())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SWAGGER_ENABLED");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                new Spring_Security_JWT.auth.security.ProductionSecurityValidator(
+                        props, validUrl, "auth_app", "StrongPass#1", "https://app.example.com",
+                        false, true, "smtp.example.com", false, true).validate())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SWAGGER_ENABLED");
+    }
+
+    @Test
+    @DisplayName("H-17: Empty non-JSON POST /logout revokes JWT (200) and unsupported media types return 415 instead of 500")
+    void h17_logoutAcceptsEmptyNonJsonPostAndUnsupportedMediaTypeReturns415() throws Exception {
+        MvcResult signup = mockMvc.perform(post("/api/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "logoutform",
+                        "email", "logoutform@example.com",
+                        "password", "Password123!"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String otp = objectMapper.readTree(signup.getResponse().getContentAsString()).path("otp").asText();
+
+        mockMvc.perform(post("/api/auth/verify-account")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "logoutform",
+                        "password", "Password123!",
+                        "otp", otp))))
+                .andExpect(status().isOk());
+
+        MvcResult login = mockMvc.perform(post("/api/auth/signin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "id", "logoutform",
+                        "password", "Password123!"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String jwt = objectMapper.readTree(login.getResponse().getContentAsString()).path("token").asText();
+
+        // Simulate clients that send application/x-www-form-urlencoded with an empty body on POST /logout.
+        mockMvc.perform(post("/api/auth/logout")
+                .header("Authorization", "Bearer " + jwt)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/users/me")
+                .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isUnauthorized());
+
+        // Unsupported Content-Type on JSON endpoints returns 415 instead of 500.
+        mockMvc.perform(post("/api/auth/signin")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("not-json"))
+                .andExpect(status().isUnsupportedMediaType());
     }
 }

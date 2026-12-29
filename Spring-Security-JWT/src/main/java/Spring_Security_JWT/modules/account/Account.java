@@ -95,6 +95,18 @@ public class Account {
     @Column(name = "otp_window_start")
     private LocalDateTime otpWindowStart;
 
+    @JsonIgnore
+    @Column(name = "reset_otp_request_count", nullable = false)
+    private int resetOtpRequestCount = 0;
+
+    @JsonIgnore
+    @Column(name = "reset_otp_window_start")
+    private LocalDateTime resetOtpWindowStart;
+
+    @JsonIgnore
+    @Column(name = "token_generation", nullable = false)
+    private long tokenGeneration = 0L;
+
     @OneToMany(mappedBy = "account", fetch = FetchType.LAZY)
     @JsonIgnore
     private List<AccountRole> accountRoles;

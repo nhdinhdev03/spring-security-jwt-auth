@@ -18,6 +18,13 @@ public interface VerificationsDAO extends JpaRepository<Verifications, Long> {
     Optional<Verifications> findTopByAccountIdAndPurposeAndActiveTrueOrderByCreatedAtDesc(
             String accountId, String purpose);
 
+    List<Verifications> findByAccountIdAndPurposeAndActiveTrueOrderByCreatedAtDesc(
+            String accountId, String purpose);
+
+    @Modifying
+    @Query("DELETE FROM Verifications v WHERE v.account.id = :accountId")
+    int deleteAllByAccountId(@Param("accountId") String accountId);
+
     @Modifying
     @Query("DELETE FROM Verifications v WHERE v.expiresAt < :now")
     int deleteExpiredSince(@Param("now") LocalDateTime now);
