@@ -1,14 +1,15 @@
 ---
 name: security-engineering
 description: >-
-  Reusable layered enterprise security engineering framework (v2.0.0) for
-  polyglot repositories (Java/Spring Boot, Node.js/Express/NestJS, React,
-  SQL Server/PostgreSQL, Docker, GitHub Actions). Executes a universal 12-step
-  audit, threat-modeling, remediation, hardening, regression-testing, and
-  5-state CI/CD release-gating workflow with context-aware lazy adapter loading.
+  Reusable layered enterprise security engineering framework (v2.1.0) for
+  polyglot repositories (Java/Spring Boot, Node.js/Express/NestJS, React/HTML,
+  SQL Server/PostgreSQL, Docker, GitHub Actions). Use when asked to perform a
+  security audit, OWASP review, JWT/OAuth2 pentest, secret scan, SAST, supply-chain
+  or CI/CD hardening, remediation, regression testing, or 5-state release gating.
+  Executes a universal 12-step workflow with context-aware lazy adapter loading.
 ---
 
-# Enterprise Security Engineering Framework (`v2.0.0`)
+# Enterprise Security Engineering Framework (`v2.1.0`)
 
 Use this skill as a **project-agnostic, defense-in-depth operational runbook** to discover, threat-model, audit, remediate, harden, test, and gate any modern software repository without assuming any fixed technology stack.
 
@@ -22,7 +23,7 @@ Use this skill as a **project-agnostic, defense-in-depth operational runbook** t
 
 ## Context-Aware Lazy-Load Routing Table
 
-Before loading deep references or checklists, run stack detection (`scripts/detect-stack.ps1` on Windows PowerShell or `scripts/detect-stack.sh` on Linux/macOS/Git Bash) and consult this routing matrix.
+Before loading deep references or checklists, run `scripts/run-all.ps1` (Windows PowerShell) or `scripts/run-all.sh` (Linux/macOS/Git Bash) — or `scripts/detect-stack.{ps1,sh}` for fingerprinting only — and consult this routing matrix. Ready-to-paste task prompts live in [prompts.md](./prompts.md).
 
 > **Mandatory Rule for Absent Layers:** If a layer (such as Database, Authentication, Frontend, Docker, or CI/CD) is absent from the target repository, record its state as `NOT CONFIGURED` (`NOT_CONFIGURED`) and **DO NOT** load its adapter, **DO NOT** invent synthetic failures for missing optional layers, and **DO NOT** mark unconfigured checks as `PASS`.
 
@@ -62,6 +63,7 @@ Execute all 12 steps in sequence. Detailed entry/exit criteria and evidence spec
 
 Every script in `scripts/` ships in paired PowerShell 5.1+ (`.ps1`) and POSIX/Bash (`.sh`, LF line endings) implementations with identical flags (`--dry-run`, `--strict-tools`, `--config <path>`) and standard CI exit codes (`0=PASS`, `1=FAIL`, `2=CONFIG/USAGE_ERROR`, `3=BLOCKED`):
 
+- **One-command orchestrator:** `scripts/run-all.ps1` / `scripts/run-all.sh` (runs all 5 checks and prints a 5-state summary)
 - `scripts/detect-stack.ps1` / `scripts/detect-stack.sh`
 - `scripts/secret-scan.ps1` / `scripts/secret-scan.sh`
 - `scripts/dependency-audit.ps1` / `scripts/dependency-audit.sh`

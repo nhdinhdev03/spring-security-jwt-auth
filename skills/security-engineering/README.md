@@ -1,4 +1,4 @@
-# Enterprise Security Engineering Framework (`v2.0.0`)
+# Enterprise Security Engineering Framework (`v2.1.0`)
 
 A reusable, zero-coupling, cross-platform Agent Skill and DevSecOps framework for auditing, threat-modeling, remediating, hardening, testing, and release-gating polyglot software repositories.
 
@@ -28,8 +28,9 @@ flowchart TD
 skills/security-engineering/
 ├── SKILL.md                                  # Universal 12-step entry point & lazy-load routing table
 ├── README.md                                 # Architecture overview & design guarantees
-├── CHANGELOG.md                              # Semantic versioning history (v1.0.0 -> v2.0.0)
-├── USAGE.md                                  # Installation, OS/Stack matrix & CLI reference
+├── CHANGELOG.md                              # Semantic versioning history (v1.0.0 -> v2.1.0)
+├── prompts.md                                # 6 copy-paste, battle-tested AI agent prompts
+├── USAGE.md                                  # Multi-tool import, OS/Stack matrix & CLI reference
 ├── core/
 │   ├── workflow-12-step.md                   # Entry/exit criteria for all 12 workflow phases
 │   └── security-policies.md                  # 5-state gate model, Finding IDs, redaction & exclusions
@@ -43,6 +44,7 @@ skills/security-engineering/
 │   ├── docker.md                             # Dockerfile / Compose runtime hardening adapter
 │   └── github-actions.md                     # GitHub Actions SHA-pinned CI/CD gate adapter
 ├── scripts/
+│   ├── run-all.ps1            & .sh          # One-command orchestrator + 5-state summary gate
 │   ├── detect-stack.ps1       & .sh          # Stack & layer detector (CONFIGURED vs NOT_CONFIGURED)
 │   ├── secret-scan.ps1        & .sh          # Redacted secret scanner + Gitleaks integration
 │   ├── dependency-audit.ps1   & .sh          # Manifest/lockfile audit + Trivy/npm integration

@@ -33,7 +33,8 @@ class Wave4PortabilityVerificationTest {
             "secret-scan",
             "dependency-audit",
             "static-analysis",
-            "security-test");
+            "security-test",
+            "run-all");
 
     private static final List<String> ADAPTER_FILES = List.of(
             "java-spring-boot.md",
@@ -312,5 +313,87 @@ class Wave4PortabilityVerificationTest {
                 }
             }
         }
+    }
+
+    @Test
+    @DisplayName("W4-PORT-05: Skill self-integrity (frontmatter, links, rules.tsv), plain-HTML/API-key detection, and run-all 5-state orchestrator")
+    void w4Port05_skillSelfIntegrityAndRunAllOrchestrator(@TempDir Path tempDir)
+            throws IOException, InterruptedException {
+        Path repoRoot = resolveRepoRoot();
+        Path skillRoot = repoRoot.resolve("skills/security-engineering");
+
+        // 1. Validate SKILL.md YAML frontmatter and prompts.md existence
+        String skillMd = Files.readString(skillRoot.resolve("SKILL.md"), StandardCharsets.UTF_8);
+        assertThat(skillMd).startsWith("---");
+        assertThat(skillMd).contains("name: security-engineering");
+        assertThat(skillMd).contains("description:");
+        assertThat(Files.isRegularFile(skillRoot.resolve("prompts.md"))).isTrue();
+
+        // 2. Validate every relative Markdown link inside skills/security-engineering/
+        var linkPattern = java.util.regex.Pattern.compile("\\]\\(([^)#]+)(#[^)]*)?\\)");
+        try (Stream<Path> walk = Files.walk(skillRoot)) {
+            for (Path md : walk.filter(p -> p.toString().endsWith(".md")).toList()) {
+                String content = Files.readString(md, StandardCharsets.UTF_8);
+                var matcher = linkPattern.matcher(content);
+                while (matcher.find()) {
+                    String target = matcher.group(1);
+                    if (target.startsWith("http://") || target.startsWith("https://") || target.startsWith("mailto:")) {
+                        continue;
+                    }
+                    Path resolved = md.getParent().resolve(target).normalize();
+                    assertThat(Files.exists(resolved))
+                            .as("Broken link '%s' in %s", target, skillRoot.relativize(md))
+                            .isTrue();
+                }
+            }
+        }
+
+        // 3. Validate rules.tsv format, uniqueness, and regex compilation
+        Path rulesPath = skillRoot.resolve("scripts/lib/rules.tsv");
+        List<String> ruleLines = Files.readAllLines(rulesPath, StandardCharsets.UTF_8);
+        var seenIds = new java.util.HashSet<String>();
+        for (String line : ruleLines) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            String[] parts = trimmed.split("~", 9);
+            assertThat(parts.length).as("Malformed rule row: %s", trimmed).isEqualTo(9);
+            assertThat(seenIds.add(parts[1])).as("Duplicate rule ID: %s", parts[1]).isTrue();
+            java.util.regex.Pattern.compile(parts[4]);
+            java.util.regex.Pattern.compile(parts[6]);
+            if (!"-".equals(parts[7])) {
+                java.util.regex.Pattern.compile(parts[7]);
+            }
+        }
+        assertThat(seenIds.size()).isGreaterThanOrEqualTo(45);
+
+        // 4. Verify run-all passes on this repository (dry-run prevents nested Maven recursion during tests)
+        CmdResult repoRun = runSkillScript(repoRoot, "run-all", !IS_WINDOWS, repoRoot.toString(), "--dry-run");
+        assertThat(repoRun.exitCode()).as("run-all repo output:\n%s", repoRun.output()).isEqualTo(0);
+        assertThat(repoRun.output()).contains("5-STATE SUMMARY");
+        assertThat(repoRun.output()).contains("OVERALL: PASS");
+
+        // 5. Verify run-all catches real plain-HTML DOM XSS, Web Storage JWT, and API key/DB URI literals (redacted)
+        String fakeProviderKey = "sk_" + "live_" + "0123456789abcdefghij1234";
+        String fakeDbUri = "postgres://" + "appuser:" + "SynthTestPass99@" + "db.example.local/app";
+        Files.writeString(
+                tempDir.resolve("index.html"),
+                "<script>localStorage.setItem('jwt', 'abc'); el.innerHTML = userInput;</script>\n",
+                StandardCharsets.UTF_8);
+        Files.writeString(
+                tempDir.resolve("config.env"),
+                "PAYMENT_KEY=" + fakeProviderKey + "\nDATABASE_URL=" + fakeDbUri + "\n",
+                StandardCharsets.UTF_8);
+
+        CmdResult vulnRun = runSkillScript(repoRoot, "run-all", !IS_WINDOWS, tempDir.toString());
+        assertThat(vulnRun.exitCode()).as("run-all vuln output:\n%s", vulnRun.output()).isEqualTo(1);
+        assertThat(vulnRun.output()).contains("GEN-SEC-009");
+        assertThat(vulnRun.output()).contains("GEN-SEC-010");
+        assertThat(vulnRun.output()).contains("REACT-INJ-002");
+        assertThat(vulnRun.output()).contains("REACT-AUTH-001");
+        assertThat(vulnRun.output()).doesNotContain(fakeProviderKey);
+        assertThat(vulnRun.output()).doesNotContain("SynthTestPass99");
+        assertThat(vulnRun.output()).contains("OVERALL: FAIL");
     }
 }

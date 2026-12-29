@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/JJWT-0.12.7-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="JJWT 0.12.7" />
   <img src="https://img.shields.io/badge/OpenAPI%203-springdoc%202.10.3-85EA2D?style=flat-square&logo=swagger&logoColor=black" alt="OpenAPI 3 springdoc 2.10.3" />
   <img src="https://img.shields.io/badge/CycloneDX-1.6%20SBOM-0A66C2?style=flat-square" alt="CycloneDX 1.6 SBOM" />
-  <img src="https://img.shields.io/badge/Security%20Tests-61%20Passing-10B981?style=flat-square" alt="Security Tests: 61 Passing" />
+  <img src="https://img.shields.io/badge/Security%20Tests-62%20Passing-10B981?style=flat-square" alt="Security Tests: 62 Passing" />
   <a href="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/security-gate.yml"><img src="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/security-gate.yml/badge.svg?branch=main" alt="Enterprise Security Gate" /></a>
   <a href="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/deploy-pages.yml"><img src="https://github.com/nhdinhdev03/spring-security-jwt-auth/actions/workflows/deploy-pages.yml/badge.svg?branch=main" alt="Deploy GitHub Pages" /></a>
   <a href="https://nhdinhdev03.github.io/spring-security-jwt-auth/"><img src="https://img.shields.io/badge/Live%20Security%20Lab-GitHub%20Pages-38BDF8?style=flat-square&logo=githubpages&logoColor=white" alt="Live Security Lab: GitHub Pages" /></a>
@@ -29,8 +29,8 @@ A reusable, stateless authentication and authorization service built on **Spring
 - [Testing & Inspection Tools](#testing--inspection-tools)
 - [Environment Variables Reference](#environment-variables-reference)
 - [API Endpoints (15 Endpoints)](#api-endpoints-15-endpoints)
-- [4-Wave Security Program, 61 Tests & Reports](#4-wave-security-program-61-tests--reports)
-- [Reusable Security Engineering Framework (v2.0.0)](#reusable-security-engineering-framework-v200)
+- [4-Wave Security Program, 62 Tests & Reports](#4-wave-security-program-62-tests--reports)
+- [Import as a Reusable Security Skill (v2.1.0)](#import-as-a-reusable-security-skill-v210)
 - [Project Structure](#project-structure)
 - [Operational Notes & Residual Risks](#operational-notes--residual-risks)
 
@@ -150,7 +150,7 @@ The `prod` profile (`application-prod.properties` + `ProductionSecurityValidator
 - `AUTH_OTP_EXPOSE_IN_DEV=true`, or missing `MAIL_HOST` when OTP verification is enabled
 - Disables Swagger UI, `/v3/api-docs`, H2 Console, and removes `/index.html` from `APP_PUBLIC_PATHS`
 
-### 4. Build, Run 61 Security Tests & Generate CycloneDX 1.6 SBOM
+### 4. Build, Run 62 Security Tests & Generate CycloneDX 1.6 SBOM
 
 ```bash
 ./mvnw -B clean package
@@ -257,9 +257,9 @@ All 15 endpoints are verified directly against the 5 controllers (`AuthControlle
 
 ---
 
-## 4-Wave Security Program, 61 Tests & Reports
+## 4-Wave Security Program, 62 Tests & Reports
 
-All controls are verified across **4 waves** with **61 automated JUnit 5 tests** (`0` failures, `0` errors):
+All controls are verified across **4 waves** with **62 automated JUnit 5 tests** (`0` failures, `0` errors):
 
 | Wave | Test Suite / Scope | Tests | Reports & Artifacts |
 | :--- | :--- | :---: | :--- |
@@ -267,35 +267,38 @@ All controls are verified across **4 waves** with **61 automated JUnit 5 tests**
 | **Wave 1 — AppSec & Fail-Fast** | `Wave1AppSecVerificationTest` (`W1-SEC-01..W1-EXP-01`): Secrets scan, prod fail-fast validator, DB family revocation, IDOR, cookie-less CSRF | `11` | [SECRETS_AUDIT_REPORT.md](docs/security/SECRETS_AUDIT_REPORT.md) · [APPLICATION_HARDENING_REPORT.md](docs/security/APPLICATION_HARDENING_REPORT.md) |
 | **Wave 2 — Supply Chain & SBOM** | `Wave2SupplyChainVerificationTest` (`W2-DEP-01`, `W2-GHA-01`, `W2-SBOM-01`, `W2-INT-01`): Boot 3.5.16, JJWT 0.12.7, Enforcer, CycloneDX 1.6 SBOM, 40-char SHA CI gate | `4` | [DEPENDENCY_SECURITY_REPORT.md](docs/security/DEPENDENCY_SECURITY_REPORT.md) · [SOFTWARE_SUPPLY_CHAIN_REPORT.md](docs/security/SOFTWARE_SUPPLY_CHAIN_REPORT.md) · [SBOM_REPORT.md](docs/security/SBOM_REPORT.md) · [sbom-cyclonedx.json](security-reports/sbom-cyclonedx.json) |
 | **Wave 3 — Threat Model & Resilience** | `Wave3ResilienceVerificationTest` (`W3-DB-01`, `W3-BKP-01`, `W3-AUDIT-01`): Least-privilege DB DDL denial, AES-256-GCM backup/restore drill, audit log masking | `3` | [THREAT_MODEL.md](docs/security/THREAT_MODEL.md) · [INFRASTRUCTURE_HARDENING_CHECKLIST.md](docs/security/INFRASTRUCTURE_HARDENING_CHECKLIST.md) · [RANSOMWARE_RECOVERY_PLAN.md](docs/security/RANSOMWARE_RECOVERY_PLAN.md) · [INCIDENT_RESPONSE_PLAYBOOK.md](docs/security/INCIDENT_RESPONSE_PLAYBOOK.md) · [SECURITY_DEFENSE_ARCHITECTURE.md](docs/security/SECURITY_DEFENSE_ARCHITECTURE.md) · [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) |
-| **Wave 4 — Reusable Security Skill** | `Wave4PortabilityVerificationTest` (`W4-PORT-01..W4-PORT-04`): Cross-stack (Java + Node/React + No-DB/No-Auth) & cross-OS (PowerShell + Bash) portability | `4` | [PORTABILITY_VALIDATION_REPORT.md](docs/security/PORTABILITY_VALIDATION_REPORT.md) · [skills/security-engineering/SKILL.md](skills/security-engineering/SKILL.md) |
+| **Wave 4 — Reusable Security Skill** | `Wave4PortabilityVerificationTest` (`W4-PORT-01..W4-PORT-05`): Cross-stack (Java + Node/React + plain HTML + No-DB/No-Auth), cross-OS (PowerShell + Bash), link/frontmatter/`rules.tsv` self-integrity & `run-all` orchestrator | `5` | [PORTABILITY_VALIDATION_REPORT.md](docs/security/PORTABILITY_VALIDATION_REPORT.md) · [skills/security-engineering/SKILL.md](skills/security-engineering/SKILL.md) |
 | **E2E & Context** | `AuthIntegrationTest` (`2`) + `DemoApplicationTests` (`1`): Full auth lifecycle, OpenAPI 3 & Spring context wiring | `3` | [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md) |
-| **TOTAL** | **7 automated test suites — Release Gate Passed** | **`61`** | [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) |
+| **TOTAL** | **7 automated test suites — Release Gate Passed** | **`62`** | [FINAL_SECURITY_ASSESSMENT.md](docs/security/FINAL_SECURITY_ASSESSMENT.md) |
 
 ---
 
-## Reusable Security Engineering Framework (v2.0.0)
+## Import as a Reusable Security Skill (v2.1.0)
 
-This repository packages a **zero-coupling, multi-stack security engineering framework** at [`skills/security-engineering/`](skills/security-engineering/README.md) ready to drop into Java, Node.js, React, SQL, or Docker repositories:
+This repository packages a **zero-coupling, multi-stack security engineering skill** at [`skills/security-engineering/`](skills/security-engineering/README.md) ready to import into **Antigravity, Claude Code, Cursor, Codex, or GitHub Copilot** for any Java, Node.js, React, plain HTML, SQL, Docker, or GitHub Actions project:
 
 - **12-step standardized workflow:** `Project ID -> Repo Analysis -> Stack Detection -> Config/Deps -> Threat Model -> Vuln Detection -> Remediation -> Hardening -> Automated Security Tests -> 5-State CI/CD Gate -> Post-Fix Verify -> Standardized Report`
 - **6 lazy-loaded stack adapters:** `java-spring-boot`, `nodejs-express-nestjs`, `react`, `sqlserver-postgresql`, `docker`, `github-actions` (reports `NOT CONFIGURED` for absent layers)
-- **10 cross-OS scripts** (`.ps1` for Windows PowerShell 5.1+ & LF `.sh` for Linux/macOS/Git Bash):
+- **45 cross-platform detection rules** (`rules.tsv`: secrets, provider keys, DB URIs, SQLi/JPQL, `alg: none`, `NoOpPasswordEncoder`, `ObjectInputStream`, DOM XSS, Web Storage JWT, TLS bypass, privileged Docker, unpinned GitHub Actions)
+- **12 paired scripts** (5 checks + `run-all` 1-command orchestrator, `.ps1` for Windows PowerShell 5.1+ & LF `.sh` for Linux/macOS/Git Bash):
 
 ```powershell
-# Windows PowerShell
-.\skills\security-engineering\scripts\detect-stack.ps1 -TargetPath .
-.\skills\security-engineering\scripts\secret-scan.ps1 -TargetPath .
-.\skills\security-engineering\scripts\static-analysis.ps1 -TargetPath .
+# Windows PowerShell — One-command 5-state security check
+powershell -NoProfile -ExecutionPolicy Bypass -File skills/security-engineering/scripts/run-all.ps1 . --dry-run
 ```
 
 ```bash
-# Linux / macOS / Git Bash
-bash skills/security-engineering/scripts/detect-stack.sh --target .
-bash skills/security-engineering/scripts/secret-scan.sh --target .
-bash skills/security-engineering/scripts/static-analysis.sh --target .
+# Linux / macOS / Git Bash — One-command 5-state security check
+bash skills/security-engineering/scripts/run-all.sh . --dry-run
 ```
 
-See [`skills/security-engineering/USAGE.md`](skills/security-engineering/USAGE.md) for installation and agent-activation instructions.
+### Copy-Paste Quick Prompts
+
+- **Full 12-step audit & fix:** `Read skills/security-engineering/SKILL.md, run run-all, load only matching adapters, fix Critical/High findings at root cause with regression tests, and emit a 5-state 12-section report.`
+- **JWT & auth pentest:** `Read skills/security-engineering/SKILL.md and checklists/jwt-review.md. Audit alg: none, claims, dual-key rotation, refresh hash/replay family revocation, OTP/login lockout, and logout invalidation; add negative tests.`
+- **Pre-release gate only:** `Read skills/security-engineering/SKILL.md and run run-all --strict-tools. Return only the 5-state summary table (PASS | FAIL | BLOCKED | NOT CONFIGURED | EXCEPTION APPROVED).`
+
+See [`skills/security-engineering/prompts.md`](skills/security-engineering/prompts.md) for all 6 battle-tested prompts and [`skills/security-engineering/USAGE.md`](skills/security-engineering/USAGE.md) for multi-tool import instructions.
 
 ---
 
@@ -315,7 +318,7 @@ spring-security-jwt-auth/
 │   └── security/                                      # 14 audit reports, threat model, playbooks & About/Pages guide
 ├── scripts/security-ops/                              # Reference ops scripts (DB least privilege, AES-256 backup, systemd)
 ├── security-reports/sbom-cyclonedx.json               # CycloneDX 1.6 Software Bill of Materials (SBOM)
-├── skills/security-engineering/                       # Reusable multi-stack framework v2.0.0 (6 adapters + 10 scripts)
+├── skills/security-engineering/                       # Reusable multi-stack skill v2.1.0 (6 adapters + 12 scripts + prompts.md)
 └── Spring-Security-JWT/
     ├── pom.xml                                        # Spring Boot 3.5.16, JJWT 0.12.7, springdoc 2.10.3, Enforcer, CycloneDX
     ├── mvnw / mvnw.cmd                                # Maven Wrapper (SHA-256 pinned)
@@ -335,12 +338,12 @@ spring-security-jwt-auth/
         │   ├── application-dev.properties             # Dev overrides (otp-expose-in-dev=true)
         │   ├── application-prod.properties            # Fail-closed production defaults
         │   └── static/index.html                      # Local API Test Studio UI
-        └── test/java/Spring_Security_JWT/             # 7 JUnit 5 suites = 61 automated tests
+        └── test/java/Spring_Security_JWT/             # 7 JUnit 5 suites = 62 automated tests
             ├── SecurityPenetrationTest.java           # 36 PT-01..PT-36
             ├── Wave1AppSecVerificationTest.java       # 11 W1-*
             ├── Wave2SupplyChainVerificationTest.java  #  4 W2-*
             ├── Wave3ResilienceVerificationTest.java   #  3 W3-*
-            ├── Wave4PortabilityVerificationTest.java  #  4 W4-*
+            ├── Wave4PortabilityVerificationTest.java  #  5 W4-*
             ├── AuthIntegrationTest.java               #  2 E2E
             └── demo/DemoApplicationTests.java         #  1 Context
 ```

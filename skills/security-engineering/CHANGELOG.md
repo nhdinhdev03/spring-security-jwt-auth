@@ -5,6 +5,25 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [2.1.0] - 2026-12-29
+
+### Added
+- **One-Command Orchestrators (`scripts/run-all.ps1`, `scripts/run-all.sh`):** Executes all 5 checks in sequence, prints a unified 5-state summary table, and returns deterministic worst-case exit code (`2 > 1 > 3 > 0`).
+- **Battle-Tested Prompt Playbook (`prompts.md`):** Added 6 copy-paste prompts covering full 12-step audits, JWT/OAuth2 pentesting, RBAC/IDOR/BOPLA sweeps, supply-chain/CI hardening, secret-leak triage, and fast release gates.
+- **High-Signal Cross-Stack Detection Rules (`rules.tsv`, 40 -> 45 rules):**
+  - `GEN-SEC-009` (`CRITICAL`): Cloud/payment/AI API key literals (POSIX-ERE & .NET compatible).
+  - `GEN-SEC-010` (`CRITICAL`): Embedded literal credentials inside database/broker connection URIs.
+  - `JAVA-AUTH-002` (`HIGH`): Plaintext `NoOpPasswordEncoder`.
+  - `JAVA-INJ-002` (`HIGH`): Unsafe `new ObjectInputStream(` deserialization.
+  - `NODE-CFG-003` (`HIGH`): Global `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+- **Multi-Tool Import Guide (`USAGE.md`):** Added explicit setup paths for Antigravity, Claude Code, Cursor, Codex, and GitHub Copilot.
+
+### Changed
+- Expanded `REACT-INJ-002` (DOM HTML sinks) and `REACT-AUTH-001` (tokens in Web Storage) from `layer=frontend` to `layer=any` so plain HTML/Vanilla-JS apps are audited even without React.
+- Refined `SKILL.md` YAML `description` frontmatter for more accurate auto-activation on security audit, pentest, JWT/OAuth2, and CI/CD hardening prompts.
+
+---
+
 ## [2.0.0] - 2026-12-29
 
 ### Added

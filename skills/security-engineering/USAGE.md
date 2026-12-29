@@ -1,4 +1,4 @@
-# Usage & Installation Guide — Security Engineering Framework (`v2.0.0`)
+# Usage & Installation Guide — Security Engineering Framework (`v2.1.0`)
 
 `skills/security-engineering/` is a self-contained, zero-coupling DevSecOps and AI Agent Skill package. Copy it into any repository to run standardized 12-step security audits, polyglot static/secret/dependency checks, and 5-state CI/CD release gates.
 
@@ -56,19 +56,25 @@ Set-Content -Path "D:\target-repo\.agents\skills.json" -Value '{"entries":[{"pat
 
 ---
 
-## 3. Activating with an AI Coding Agent
+## 3. Importing Across AI Coding Tools & Copy-Paste Prompts
 
-- **Full 12-Step Security Program:**
-  > Read `skills/security-engineering/SKILL.md`, run `detect-stack` first, load only matching adapters from the Lazy-Load Routing Table, and execute the 12-step workflow. Produce `security-reports/security-assessment.md` using `templates/standardized-12-section-report.md`.
+| Tool | Recommended Import Path |
+| :--- | :--- |
+| **Antigravity** | Copy `skills/security-engineering/` into `<repo>/skills/` and add `.agents/skills.json` (`{"entries":[{"path":"skills"}]}`) — auto-discovered. |
+| **Claude Code** | Copy `skills/security-engineering/` into `.claude/skills/security-engineering/` (or reference `skills/security-engineering/SKILL.md` in `CLAUDE.md`). |
+| **Cursor** | Copy `skills/security-engineering/` into the repo and reference `skills/security-engineering/SKILL.md` from `.cursor/rules/security.mdc` or chat (`@SKILL.md`). |
+| **Codex / Copilot** | Reference `skills/security-engineering/SKILL.md` in `AGENTS.md` or `.github/copilot-instructions.md`. |
 
-- **Targeted Pre-Release CI/CD Gate Audit:**
-  > Read `skills/security-engineering/SKILL.md` and `skills/security-engineering/core/security-policies.md`, run all scripts in `skills/security-engineering/scripts/`, and evaluate our 5-state release readiness.
+Copy-paste battle-tested prompts (full 12-step audit, JWT/auth pentest, RBAC/IDOR sweep, supply-chain/CI hardening, secret-leak triage, and fast release gate) live in [prompts.md](./prompts.md).
+
+- **One-Command Full Check:**
+  > Read `skills/security-engineering/SKILL.md`, run `run-all` (`scripts/run-all.ps1 .` or `bash skills/security-engineering/scripts/run-all.sh .`), and report every check using the 5-state model (`PASS | FAIL | BLOCKED | NOT CONFIGURED | EXCEPTION APPROVED`).
 
 ---
 
 ## 4. Running the Cross-Platform Scripts
 
-All 5 script pairs share identical arguments and never modify target repository files:
+All 6 script pairs (5 checks + `run-all` orchestrator) share identical arguments and never modify target repository files:
 
 | Flag | Description |
 | :--- | :--- |
@@ -79,6 +85,10 @@ All 5 script pairs share identical arguments and never modify target repository 
 
 ### Windows PowerShell 5.1+
 ```powershell
+# One-command full suite with 5-state summary:
+powershell -NoProfile -ExecutionPolicy Bypass -File skills/security-engineering/scripts/run-all.ps1 . --dry-run
+
+# Individual scripts:
 powershell -NoProfile -ExecutionPolicy Bypass -File skills/security-engineering/scripts/detect-stack.ps1 .
 powershell -NoProfile -ExecutionPolicy Bypass -File skills/security-engineering/scripts/secret-scan.ps1 .
 powershell -NoProfile -ExecutionPolicy Bypass -File skills/security-engineering/scripts/dependency-audit.ps1 . --dry-run
@@ -88,6 +98,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills/security-engineering/
 
 ### Linux / macOS / Git Bash
 ```bash
+# One-command full suite with 5-state summary:
+bash skills/security-engineering/scripts/run-all.sh . --dry-run
+
+# Individual scripts:
 bash skills/security-engineering/scripts/detect-stack.sh .
 bash skills/security-engineering/scripts/secret-scan.sh .
 bash skills/security-engineering/scripts/dependency-audit.sh . --dry-run

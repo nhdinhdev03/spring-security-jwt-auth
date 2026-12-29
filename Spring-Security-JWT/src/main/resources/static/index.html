@@ -887,7 +887,10 @@
         $("endpoint-count").textContent = `${filtered.length} API`;
 
         if (!filtered.length) {
-          listEl.innerHTML = `<div class="muted-note">Không tìm thấy endpoint phù hợp. Bạn vẫn có thể nhập trực tiếp đường dẫn bên phải.</div>`;
+          const empty = document.createElement("div");
+          empty.className = "muted-note";
+          empty.textContent = "Không tìm thấy endpoint phù hợp. Bạn vẫn có thể nhập trực tiếp đường dẫn bên phải.";
+          listEl.appendChild(empty);
           return;
         }
 
@@ -997,7 +1000,11 @@
       function renderHistory() {
         const box = $("history-list");
         if (!state.history.length) {
-          box.innerHTML = `<div class="muted-note">Chưa có request nào được gửi.</div>`;
+          box.innerHTML = "";
+          const empty = document.createElement("div");
+          empty.className = "muted-note";
+          empty.textContent = "Chưa có request nào được gửi.";
+          box.appendChild(empty);
           return;
         }
         box.innerHTML = "";
@@ -1005,15 +1012,32 @@
           const row = document.createElement("div");
           row.className = "history-item";
           const cls = item.status >= 200 && item.status < 300 ? "ok" : item.status >= 500 || item.status === 0 ? "err" : "warn";
-          row.innerHTML = `
-            <span style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <span class="method-badge m-${escapeHtml(item.method)}">${escapeHtml(item.method)}</span>
-              <span class="endpoint-path">${escapeHtml(item.path)}</span>
-            </span>
-            <span style="display:flex;align-items:center;gap:8px;">
-              <span class="http-badge ${cls}">${item.status || "ERR"}</span>
-              <span class="muted-note">${item.ms} ms</span>
-            </span>`;
+
+          const left = document.createElement("span");
+          left.style.cssText = "display:flex;align-items:center;gap:8px;min-width:0;";
+          const methodBadge = document.createElement("span");
+          const safeMethod = String(item.method || "").replace(/[^A-Z]/gi, "");
+          methodBadge.className = `method-badge m-${safeMethod}`;
+          methodBadge.textContent = item.method;
+          const pathSpan = document.createElement("span");
+          pathSpan.className = "endpoint-path";
+          pathSpan.textContent = item.path;
+          left.appendChild(methodBadge);
+          left.appendChild(pathSpan);
+
+          const right = document.createElement("span");
+          right.style.cssText = "display:flex;align-items:center;gap:8px;";
+          const statusBadge = document.createElement("span");
+          statusBadge.className = `http-badge ${cls}`;
+          statusBadge.textContent = item.status || "ERR";
+          const msSpan = document.createElement("span");
+          msSpan.className = "muted-note";
+          msSpan.textContent = `${item.ms} ms`;
+          right.appendChild(statusBadge);
+          right.appendChild(msSpan);
+
+          row.appendChild(left);
+          row.appendChild(right);
           row.addEventListener("click", () => {
             showResult(item);
             if (item.curl) $("curl-preview").textContent = item.curl;
