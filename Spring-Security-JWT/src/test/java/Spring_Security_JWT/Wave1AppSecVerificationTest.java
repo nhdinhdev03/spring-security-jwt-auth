@@ -329,6 +329,7 @@ class Wave1AppSecVerificationTest {
                     .andExpect(status().isBadRequest());
 
             Verifications dbOtp = verificationsDAO.findByAccountId("w1otpdb").get(0);
+            assertThat(dbOtp.getCode()).isNotEqualTo(otp).matches("^[0-9a-f]{64}$");
             assertThat(dbOtp.getAttemptCount()).isEqualTo(attempt);
             assertThat(dbOtp.getActive()).isEqualTo(attempt < 5);
         }

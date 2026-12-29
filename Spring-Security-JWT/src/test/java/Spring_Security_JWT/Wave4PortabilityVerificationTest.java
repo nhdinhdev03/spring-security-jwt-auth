@@ -396,4 +396,75 @@ class Wave4PortabilityVerificationTest {
         assertThat(vulnRun.output()).doesNotContain("SynthTestPass99");
         assertThat(vulnRun.output()).contains("OVERALL: FAIL");
     }
+
+    @Test
+    @DisplayName("W4-PORT-06: Modular skills/auth-security package has concise SKILL.md, 4 Pass/Fail checklists, standalone links, and zero repo coupling")
+    void w4Port06_modularAuthSecuritySkillIntegrityAndZeroCoupling() throws IOException {
+        Path repoRoot = resolveRepoRoot();
+        Path authSkillRoot = repoRoot.resolve("skills/auth-security");
+
+        // 1. Validate concise SKILL.md frontmatter & anti-context-dilution cap (<= 120 lines)
+        Path skillFile = authSkillRoot.resolve("SKILL.md");
+        assertThat(Files.isRegularFile(skillFile)).isTrue();
+        List<String> skillLines = Files.readAllLines(skillFile, StandardCharsets.UTF_8);
+        assertThat(skillLines.size()).as("auth-security SKILL.md must stay concise").isLessThanOrEqualTo(120);
+        String skillText = String.join("\n", skillLines);
+        assertThat(skillText).startsWith("---");
+        assertThat(skillText).contains("name: auth-security");
+        assertThat(skillText).contains("description:");
+        assertThat(skillText).contains("Auto-Discovery");
+        assertThat(skillText).contains("Safe-Edit");
+
+        // 2. Validate 4 Pass/Fail checklists & standardized audit report template
+        var checklistPrefixes = java.util.Map.of(
+                "checklists/01-login-audit.md", "LOGIN-01",
+                "checklists/02-register-audit.md", "REG-01",
+                "checklists/03-reset-password.md", "RST-01",
+                "checklists/04-session-jwt.md", "SES-01");
+        for (var entry : checklistPrefixes.entrySet()) {
+            Path cp = authSkillRoot.resolve(entry.getKey());
+            assertThat(Files.isRegularFile(cp)).as("Missing %s", entry.getKey()).isTrue();
+            String body = Files.readString(cp, StandardCharsets.UTF_8);
+            assertThat(body).contains(entry.getValue());
+            assertThat(body).contains("PASS Criteria");
+            assertThat(body).contains("FAIL Criteria");
+        }
+        Path reportTpl = authSkillRoot.resolve("templates/audit-report.md");
+        assertThat(Files.isRegularFile(reportTpl)).isTrue();
+        String reportText = Files.readString(reportTpl, StandardCharsets.UTF_8);
+        assertThat(reportText).contains("Critical").contains("High").contains("Medium");
+        assertThat(reportText).contains("Files Modified");
+        assertThat(reportText).contains("Verification Results");
+
+        // 3. Validate standalone relative links & zero hardcoded repo coupling
+        var linkPattern = java.util.regex.Pattern.compile("\\]\\(([^)#]+)(#[^)]*)?\\)");
+        try (Stream<Path> walk = Files.walk(authSkillRoot)) {
+            List<Path> allFiles = walk.filter(Files::isRegularFile).toList();
+            assertThat(allFiles).hasSize(6);
+            for (Path file : allFiles) {
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                for (String forbidden : FORBIDDEN_COUPLING_TERMS) {
+                    assertThat(text)
+                            .as("Forbidden repo-coupled string '%s' found in %s", forbidden, authSkillRoot.relativize(file))
+                            .doesNotContain(forbidden);
+                }
+                if (file.toString().endsWith(".md")) {
+                    var m = linkPattern.matcher(text);
+                    while (m.find()) {
+                        String target = m.group(1);
+                        if (target.startsWith("http://") || target.startsWith("https://") || target.startsWith("mailto:")) {
+                            continue;
+                        }
+                        Path resolved = file.getParent().resolve(target).normalize();
+                        assertThat(resolved.startsWith(authSkillRoot))
+                                .as("Link '%s' in %s escapes skills/auth-security/ (breaks standalone copy)", target, authSkillRoot.relativize(file))
+                                .isTrue();
+                        assertThat(Files.exists(resolved))
+                                .as("Broken link '%s' in %s", target, authSkillRoot.relativize(file))
+                                .isTrue();
+                    }
+                }
+            }
+        }
+    }
 }

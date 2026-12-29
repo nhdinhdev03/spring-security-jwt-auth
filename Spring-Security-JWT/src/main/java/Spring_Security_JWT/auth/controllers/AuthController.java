@@ -557,9 +557,10 @@ public class AuthController {
             return OtpVerificationOutcome.EXPIRED;
         }
 
+        String expectedHash = RefreshTokenService.hashToken(purpose + ":" + account.getId() + ":" + submittedOtp);
         boolean matches = MessageDigest.isEqual(
                 verification.getCode().getBytes(StandardCharsets.UTF_8),
-                submittedOtp.getBytes(StandardCharsets.UTF_8));
+                expectedHash.getBytes(StandardCharsets.UTF_8));
 
         if (!matches) {
             int attempts = verification.getAttemptCount() + 1;
@@ -594,7 +595,7 @@ public class AuthController {
         LocalDateTime now = LocalDateTime.now();
         Verifications verification = new Verifications();
         verification.setAccount(account);
-        verification.setCode(otp);
+        verification.setCode(RefreshTokenService.hashToken(purpose + ":" + account.getId() + ":" + otp));
         verification.setPurpose(purpose);
         verification.setAttemptCount(0);
         verification.setActive(true);
