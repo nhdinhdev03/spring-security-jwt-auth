@@ -1,0 +1,89 @@
+# ==============================================================================
+# scripts/security-ops/non-root-systemd.service
+# Wave 3 — Hardened Non-Root Linux systemd Unit for spring-security-jwt-auth
+#
+# INSTALLATION REFERENCE (Run during immutable image bake / Ansible provisioning):
+#   1. useradd --system --no-create-home --shell /usr/sbin/nologin authsvc
+#   2. install -d -o root -g authsvc -m 0750 /opt/spring-security-jwt-auth
+#   3. install -d -o root -g authsvc -m 0750 /etc/spring-security-jwt-auth
+#   4. install -d -o authsvc -g authsvc -m 0750 /var/log/spring-security-jwt-auth
+#   5. install -o root -g authsvc -m 0440 target/spring-security-jwt-*.jar \
+#        /opt/spring-security-jwt-auth/app.jar
+#   6. Provision secrets into /etc/spring-security-jwt-auth/authsvc.env
+#        (chown root:authsvc, chmod 0640; NEVER store in Git)
+#   7. cp scripts/security-ops/non-root-systemd.service \
+#        /etc/systemd/system/spring-security-jwt-auth.service
+#   8. systemctl daemon-reload && systemctl enable --now spring-security-jwt-auth
+# ==============================================================================
+
+[Unit]
+Description=Spring Security JWT Authentication Service (Hardened Production Runtime)
+Documentation=https://nhdinhdev03.github.io/spring-security-jwt-auth/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+# 1. Dedicated Non-Root Identity (Zero root / wheel / sudo privileges)
+User=authsvc
+Group=authsvc
+UMask=0077
+
+# 2. Immutable Code & Secret Environment Isolation
+WorkingDirectory=/opt/spring-security-jwt-auth
+Environment="SPRING_PROFILES_ACTIVE=prod"
+Environment="SERVER_PORT=8081"
+Environment="JAVA_TOOL_OPTIONS=-XX:+ExitOnOutOfMemoryError -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/urandom -Dfile.encoding=UTF-8"
+EnvironmentFile=/etc/spring-security-jwt-auth/authsvc.env
+
+ExecStart=/usr/bin/java -jar /opt/spring-security-jwt-auth/app.jar
+SuccessExitStatus=143
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+
+# 3. Privilege Escalation & Linux Capability Stripping
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=true
+
+# 4. Filesystem Sandboxing (Read-only OS & app binary; isolated tmp & log dir)
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateUsers=true
+ReadOnlyPaths=/opt/spring-security-jwt-auth /etc/spring-security-jwt-auth
+ReadWritePaths=/var/log/spring-security-jwt-auth
+
+# 5. Kernel, Procfs & Control Group Lockdown
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+
+# 6. Network & Syscall Surface Minimization
+#    (Note: MemoryDenyWriteExecute is intentionally omitted because OpenJDK 17
+#    HotSpot JIT requires RWX code-cache pages at runtime.)
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @reboot @swap @obsolete @module @raw-io @debug
+SystemCallErrorNumber=EPERM
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=spring-security-jwt-auth
+
+[Install]
+WantedBy=multi-user.target
