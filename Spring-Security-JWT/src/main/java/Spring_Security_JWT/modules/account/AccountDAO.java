@@ -12,8 +12,11 @@ public interface AccountDAO extends JpaRepository<Account, String> {
 
     Optional<Account> findByEmail(String email);
 
+    Optional<Account> findByEmailIgnoreCase(String email);
+
     boolean existsByEmail(String email);
 
-    boolean existsByPhone(String phone);
+    boolean existsByEmailIgnoreCase(String email);
 
+    boolean existsByPhone(String phone);
 }

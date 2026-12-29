@@ -34,6 +34,9 @@ public class EmailUtil {
     @Value("${app.auth.otp-expiration-minutes:10}")
     private int otpExpirationMinutes;
 
+    @Value("${app.auth.otp-expose-in-dev:false}")
+    private boolean otpExposeInDev;
+
     public EmailUtil(ObjectProvider<JavaMailSender> mailSenderProvider) {
         this.mailSenderProvider = mailSenderProvider;
     }
@@ -57,8 +60,12 @@ public class EmailUtil {
     public boolean sendOtpEmail(String to, String otp) {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (!StringUtils.hasText(mailHost) || mailSender == null) {
-            logger.info("[OTP] SMTP not configured for {}. OTP for {}: {} (valid {} min)",
-                    appName, to, otp, otpExpirationMinutes);
+            if (otpExposeInDev) {
+                logger.info("[DEV-OTP] SMTP not configured for {}. Generated dev OTP (valid {} min).",
+                        appName, otpExpirationMinutes);
+            } else {
+                logger.warn("SMTP host is not configured for {}; OTP email could not be dispatched.", appName);
+            }
             return false;
         }
         String subject = appName + " - Verification Code";
@@ -67,7 +74,7 @@ public class EmailUtil {
             sendEmail(to, subject, htmlContent);
             return true;
         } catch (MessagingException | MailException e) {
-            logger.error("Failed to send OTP email to {}: {}", to, e.getMessage());
+            logger.error("Failed to send OTP email: {}", e.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Failed to send OTP email.");
         }
     }

@@ -1,5 +1,7 @@
 package Spring_Security_JWT.auth.security.services;
 
+import java.util.Locale;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -23,10 +25,11 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
-        Account account = accountDAO.findById(identifier)
-                .or(() -> accountDAO.findByPhone(identifier))
-                .or(() -> accountDAO.findByEmail(identifier))
-                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + identifier));
+        String trimmed = identifier == null ? "" : identifier.trim();
+        Account account = accountDAO.findById(trimmed)
+                .or(() -> accountDAO.findByPhone(trimmed))
+                .or(() -> accountDAO.findByEmailIgnoreCase(trimmed.toLowerCase(Locale.ROOT)))
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         return UserDetailsImpl.build(account, requireVerification);
     }

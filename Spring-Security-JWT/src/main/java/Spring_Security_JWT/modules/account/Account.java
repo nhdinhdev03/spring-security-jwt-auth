@@ -86,7 +86,7 @@ public class Account {
     @Column(nullable = false)
     private int points = 0;
 
-    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "account", fetch = FetchType.LAZY)
     @JsonIgnore
     private List<AccountRole> accountRoles;
 

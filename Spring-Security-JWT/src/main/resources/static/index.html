@@ -520,7 +520,7 @@
             <span>Bearer JWT Token</span>
             <span id="jwt-expiry-hint" class="muted-note">Tự động lưu sau khi đăng nhập</span>
           </label>
-          <input id="jwt-token" class="mono-input" type="text" placeholder="Dán token hoặc đăng nhập để tự điền..." />
+          <input id="jwt-token" class="mono-input" type="text" autocomplete="off" spellcheck="false" placeholder="Dán token hoặc đăng nhập để tự điền..." />
         </div>
         <div class="btn-row">
           <button id="btn-load-spec" type="button">Tải lại OpenAPI</button>
@@ -583,7 +583,7 @@
           <textarea id="req-body" rows="9" spellcheck="false">{
   "id": "uiuser1",
   "email": "uiuser1@example.com",
-  "password": "Password@123"
+  "password": "&lt;generated-per-session&gt;"
 }</textarea>
         </div>
       </section>
@@ -665,8 +665,19 @@
         lastRefreshToken: "",
         lastEmail: "",
         lastUserId: "",
+        sessionSamples: {},
         history: []
       };
+
+      function getSessionSampleSecret(slot) {
+        if (!state.sessionSamples[slot]) {
+          const bytes = new Uint8Array(9);
+          window.crypto.getRandomValues(bytes);
+          const token = Array.from(bytes, (b) => (b % 36).toString(36)).join("");
+          state.sessionSamples[slot] = `Tmp#${token}9A`;
+        }
+        return state.sessionSamples[slot];
+      }
 
       const baseUrlInput = $("base-url");
       const jwtInput = $("jwt-token");
@@ -679,7 +690,16 @@
       baseUrlInput.value = window.location.origin;
 
       function getBaseUrl() {
-        return (baseUrlInput.value || window.location.origin).replace(/\/+$/, "");
+        const raw = (baseUrlInput.value || window.location.origin).trim();
+        try {
+          const parsed = new URL(raw, window.location.origin);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return window.location.origin;
+          }
+          return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+        } catch {
+          return window.location.origin;
+        }
       }
 
       function resolveRef(schema, depth = 0) {
@@ -711,8 +731,8 @@
             if (k === "role") continue;
             if (k === "email") out[k] = state.lastEmail || "user@example.com";
             else if (k === "id") out[k] = state.lastUserId || "user1";
-            else if (k === "password" || k === "oldPassword") out[k] = "Password@123";
-            else if (k === "newPassword" || k === "confirmNewPassword") out[k] = "NewPassword@123";
+            else if (k === "password" || k === "oldPassword") out[k] = getSessionSampleSecret("base");
+            else if (k === "newPassword" || k === "confirmNewPassword") out[k] = getSessionSampleSecret("next");
             else if (k === "otp" || k === "code") out[k] = state.lastOtp || "123456";
             else if (k === "refreshToken") out[k] = state.lastRefreshToken || "refresh-token";
             else out[k] = sampleFromSchema(prop, depth + 1);
@@ -726,15 +746,18 @@
         const key = `${method} ${path}`;
         const uid = state.lastUserId || "demo1";
         const mail = state.lastEmail || `${uid}@example.com`;
+        const baseSecret = getSessionSampleSecret("base");
+        const nextSecret = getSessionSampleSecret("next");
+        const resetSecret = getSessionSampleSecret("reset");
         const presets = {
-          "POST /api/auth/signup": { id: uid, email: mail, password: "Password@123" },
+          "POST /api/auth/signup": { id: uid, email: mail, password: baseSecret },
           "POST /api/auth/verify-account": { id: uid, otp: state.lastOtp || "000000" },
-          "POST /api/auth/signin": { id: uid, password: "Password@123" },
+          "POST /api/auth/signin": { id: uid, password: baseSecret },
           "PUT /api/auth/change-password": {
             id: uid,
-            oldPassword: "Password@123",
-            newPassword: "NewPassword@123",
-            confirmNewPassword: "NewPassword@123"
+            oldPassword: baseSecret,
+            newPassword: nextSecret,
+            confirmNewPassword: nextSecret
           },
           "POST /api/auth/refreshtoken": { refreshToken: state.lastRefreshToken || "" },
           "PUT /api/auth/regenerate-otp": { email: mail },
@@ -742,7 +765,7 @@
           "PUT /api/auth/reset-password": {
             email: mail,
             code: state.lastOtp || "000000",
-            newPassword: "ResetPassword@123"
+            newPassword: resetSecret
           }
         };
         return presets[key] || null;
@@ -885,7 +908,14 @@
             btn.type = "button";
             const isActive = state.activeOp && state.activeOp.method === op.method && state.activeOp.path === op.path;
             btn.className = `endpoint-btn${isActive ? " active" : ""}`;
-            btn.innerHTML = `<span class="method-badge m-${op.method}">${op.method}</span><span class="endpoint-path">${op.path}</span>`;
+            const methodSpan = document.createElement("span");
+            const safeMethod = ["GET", "POST", "PUT", "DELETE", "PATCH"].includes(op.method) ? op.method : "GET";
+            methodSpan.className = `method-badge m-${safeMethod}`;
+            methodSpan.textContent = op.method;
+            const pathSpan = document.createElement("span");
+            pathSpan.className = "endpoint-path";
+            pathSpan.textContent = op.path;
+            btn.append(methodSpan, pathSpan);
             btn.addEventListener("click", () => selectOperation(op));
             listEl.appendChild(btn);
           }
@@ -1083,7 +1113,7 @@
         const suffix = Date.now().toString().slice(-5);
         const uid = `flow_${suffix}`;
         const email = `${uid}@example.com`;
-        const pass = "Password@123";
+        const pass = getSessionSampleSecret("e2e_" + suffix);
         try {
           const signup = await executeRequest({
             method: "POST",
