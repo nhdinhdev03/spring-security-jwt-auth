@@ -1,0 +1,368 @@
+name: Enterprise Security Gate
+
+on:
+  push:
+    branches: [ main, master, nhdinh ]
+  pull_request:
+    branches: [ main, master, nhdinh ]
+  workflow_dispatch:
+
+# Default least-privilege permissions (zero implicit write scopes across all jobs)
+permissions: {}
+
+concurrency:
+  group: security-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Secret & Credential Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      gate_state: ${{ steps.eval_secrets.outputs.state }}
+    steps:
+      - name: Checkout repository (isolated credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Execute Gitleaks scan (same-repo push/PR with read-only token)
+        id: gitleaks_internal
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Execute Gitleaks working-tree & PR diff scan (fork PR secret-isolated)
+        id: gitleaks_fork
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+
+      - name: Record secret scan 5-state outcome
+        id: eval_secrets
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "state=PASS" >> "$GITHUB_OUTPUT"
+          else
+            echo "state=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+
+  sast-codeql:
+    name: SAST Static Analysis (CodeQL Java)
+    runs-on: ubuntu-latest
+    # Fork PR isolation: security-events: write is granted ONLY to trusted non-fork runs
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      security-events: write
+    outputs:
+      gate_state: ${{ steps.eval_sast.outputs.state }}
+    steps:
+      - name: Checkout repository (isolated credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: Spring-Security-JWT/pom.xml
+
+      - name: Initialize CodeQL SAST engine
+        uses: github/codeql-action/init@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
+        with:
+          languages: java-kotlin
+          build-mode: manual
+
+      - name: Compile Java module for CodeQL extraction
+        working-directory: Spring-Security-JWT
+        run: ./mvnw -B test-compile
+
+      - name: Perform CodeQL SAST analysis
+        uses: github/codeql-action/analyze@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
+        with:
+          category: "/language:java-kotlin"
+
+      - name: Record SAST 5-state outcome
+        id: eval_sast
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "state=PASS" >> "$GITHUB_OUTPUT"
+          else
+            echo "state=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+
+  dependency-and-container-scan:
+    name: SCA Dependency & Container Scan (Trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sca_state: ${{ steps.eval_sca.outputs.sca_state }}
+      container_state: ${{ steps.container_check.outputs.container_state }}
+      exceptions_state: ${{ steps.exception_ledger.outputs.exceptions_state }}
+    steps:
+      - name: Checkout repository (isolated credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Validate controlled exception ledger (.security/approved-exceptions.json)
+        id: exception_ledger
+        run: |
+          python3 - << 'PY'
+          import datetime, json, os, pathlib, sys
+          ledger_path = pathlib.Path(".security/approved-exceptions.json")
+          if not ledger_path.is_file():
+              print("Missing .security/approved-exceptions.json", file=sys.stderr)
+              sys.exit(1)
+          data = json.loads(ledger_path.read_text(encoding="utf-8"))
+          if data.get("schemaVersion") != "1.0" or not isinstance(data.get("exceptions"), list):
+              print("Invalid exception ledger schema", file=sys.stderr)
+              sys.exit(1)
+          now = datetime.datetime.now(datetime.timezone.utc)
+          active_ids = []
+          for entry in data["exceptions"]:
+              for field in ("id", "target", "reason", "approvedBy", "expiresAt"):
+                  if not str(entry.get(field, "")).strip():
+                      print(f"Exception entry missing mandatory field: {field}", file=sys.stderr)
+                      sys.exit(1)
+              exp = datetime.datetime.fromisoformat(entry["expiresAt"].replace("Z", "+00:00"))
+              if exp <= now:
+                  print(f"Expired security exception {entry['id']} ({entry['expiresAt']})", file=sys.stderr)
+                  sys.exit(1)
+              active_ids.append(entry["id"])
+          trivy_ignore = pathlib.Path(".trivyignore")
+          if active_ids:
+              trivy_ignore.write_text("\n".join(active_ids) + "\n", encoding="utf-8")
+          state = "EXCEPTION APPROVED" if active_ids else "PASS"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"exceptions_state={state}\n")
+              out.write(f"active_count={len(active_ids)}\n")
+          PY
+
+      - name: Run Trivy SCA filesystem & Maven POM scan (CRITICAL,HIGH)
+        id: trivy_fs
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: fs
+          scan-ref: Spring-Security-JWT
+          ignore-unfixed: true
+          format: table
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+
+      - name: Record SCA 5-state outcome
+        id: eval_sca
+        if: always()
+        run: |
+          if [ "${{ steps.exception_ledger.outcome }}" != "success" ] || [ "${{ steps.trivy_fs.outcome }}" != "success" ]; then
+            echo "sca_state=FAIL" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.exception_ledger.outputs.exceptions_state }}" = "EXCEPTION APPROVED" ]; then
+            echo "sca_state=EXCEPTION APPROVED" >> "$GITHUB_OUTPUT"
+          else
+            echo "sca_state=PASS" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Evaluate container image scan applicability
+        id: container_check
+        if: always()
+        run: |
+          if [ -f "Dockerfile" ] || [ -f "Spring-Security-JWT/Dockerfile" ]; then
+            echo "has_dockerfile=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_dockerfile=false" >> "$GITHUB_OUTPUT"
+            echo "container_state=NOT CONFIGURED" >> "$GITHUB_OUTPUT"
+            echo "No Dockerfile present in repository; marking Container Security Scan as NOT CONFIGURED."
+          fi
+
+      - name: Run Trivy container config scan when Dockerfile exists
+        id: trivy_container
+        if: steps.container_check.outputs.has_dockerfile == 'true'
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: config
+          scan-ref: .
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+
+      - name: Update container state when Dockerfile was scanned
+        if: always() && steps.container_check.outputs.has_dockerfile == 'true'
+        run: |
+          if [ "${{ steps.trivy_container.outcome }}" = "success" ]; then
+            echo "container_state=PASS" >> "$GITHUB_OUTPUT"
+          else
+            echo "container_state=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-test-and-sbom:
+    name: Enforcer, Security Suite, CycloneDX SBOM & SHA-256 Integrity
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      enforcer_state: ${{ steps.eval_build.outputs.enforcer_state }}
+      tests_state: ${{ steps.eval_build.outputs.tests_state }}
+      sbom_state: ${{ steps.eval_build.outputs.sbom_state }}
+      jar_sha256: ${{ steps.integrity.outputs.jar_sha256 }}
+      sbom_sha256: ${{ steps.integrity.outputs.sbom_sha256 }}
+    steps:
+      - name: Checkout repository (isolated credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: Spring-Security-JWT/pom.xml
+
+      - name: Enforce Maven supply-chain rules (Java 17+, Maven 3.9+, zero SNAPSHOTs, upper bounds)
+        id: enforcer
+        working-directory: Spring-Security-JWT
+        run: ./mvnw -B enforcer:enforce
+
+      - name: Package JAR, generate CycloneDX 1.6 SBOM & execute full security regression suite
+        id: package_sbom
+        working-directory: Spring-Security-JWT
+        run: |
+          ./mvnw -B clean package
+          ./mvnw -B test
+
+      - name: Verify CycloneDX 1.6 SBOM & compute JAR + SBOM SHA-256 integrity manifest
+        id: integrity
+        working-directory: Spring-Security-JWT
+        run: |
+          test -s target/bom.json
+          test -s target/bom.xml
+          JAR_FILE=$(ls target/spring-security-jwt-*.jar | grep -v '\.original$' | head -n 1)
+          test -s "$JAR_FILE"
+          python3 - << 'PY'
+          import json, pathlib, sys
+          bom = json.loads(pathlib.Path("target/bom.json").read_text(encoding="utf-8"))
+          assert bom.get("bomFormat") == "CycloneDX", "Invalid bomFormat"
+          assert bom.get("specVersion") == "1.6", "Expected CycloneDX 1.6"
+          assert len(bom.get("components", [])) > 0, "Empty SBOM components"
+          PY
+          JAR_SHA256=$(sha256sum "$JAR_FILE" | awk '{print $1}')
+          SBOM_JSON_SHA256=$(sha256sum target/bom.json | awk '{print $1}')
+          SBOM_XML_SHA256=$(sha256sum target/bom.xml | awk '{print $1}')
+          {
+            echo "${JAR_SHA256}  ${JAR_FILE}"
+            echo "${SBOM_JSON_SHA256}  target/bom.json"
+            echo "${SBOM_XML_SHA256}  target/bom.xml"
+          } > target/SHA256SUMS.txt
+          sha256sum -c target/SHA256SUMS.txt
+          echo "jar_sha256=${JAR_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "sbom_sha256=${SBOM_JSON_SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload CycloneDX SBOM & SHA-256 integrity manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cyclonedx-sbom-and-sha256-manifest
+          path: |
+            Spring-Security-JWT/target/bom.json
+            Spring-Security-JWT/target/bom.xml
+            Spring-Security-JWT/target/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Record Build, Test & SBOM 5-state outcomes
+        id: eval_build
+        if: always()
+        run: |
+          echo "enforcer_state=$([ "${{ steps.enforcer.outcome }}" = "success" ] && echo PASS || echo FAIL)" >> "$GITHUB_OUTPUT"
+          echo "tests_state=$([ "${{ steps.package_sbom.outcome }}" = "success" ] && echo PASS || echo FAIL)" >> "$GITHUB_OUTPUT"
+          echo "sbom_state=$([ "${{ steps.integrity.outcome }}" = "success" ] && echo PASS || echo FAIL)" >> "$GITHUB_OUTPUT"
+
+  production-release-gate:
+    name: Production 5-State Security Release Gate
+    runs-on: ubuntu-latest
+    needs:
+      - secret-scan
+      - sast-codeql
+      - dependency-and-container-scan
+      - build-test-and-sbom
+    if: always()
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository metadata (isolated credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Evaluate 5-State Security Gate & publish $GITHUB_STEP_SUMMARY
+        env:
+          SECRET_STATE: ${{ needs.secret-scan.outputs.gate_state || 'BLOCKED' }}
+          SAST_RESULT: ${{ needs.sast-codeql.result }}
+          SAST_OUTPUT_STATE: ${{ needs.sast-codeql.outputs.gate_state }}
+          SCA_STATE: ${{ needs.dependency-and-container-scan.outputs.sca_state || 'BLOCKED' }}
+          CONTAINER_STATE: ${{ needs.dependency-and-container-scan.outputs.container_state || 'NOT CONFIGURED' }}
+          EXCEPTIONS_STATE: ${{ needs.dependency-and-container-scan.outputs.exceptions_state || 'BLOCKED' }}
+          ENFORCER_STATE: ${{ needs.build-test-and-sbom.outputs.enforcer_state || 'BLOCKED' }}
+          TESTS_STATE: ${{ needs.build-test-and-sbom.outputs.tests_state || 'BLOCKED' }}
+          SBOM_STATE: ${{ needs.build-test-and-sbom.outputs.sbom_state || 'BLOCKED' }}
+          JAR_SHA256: ${{ needs.build-test-and-sbom.outputs.jar_sha256 || 'N/A' }}
+          SBOM_SHA256: ${{ needs.build-test-and-sbom.outputs.sbom_sha256 || 'N/A' }}
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$SAST_RESULT" = "skipped" ] && [ "$IS_FORK_PR" = "true" ]; then
+            SAST_STATE="BLOCKED"
+          elif [ -n "$SAST_OUTPUT_STATE" ]; then
+            SAST_STATE="$SAST_OUTPUT_STATE"
+          elif [ "$SAST_RESULT" = "success" ]; then
+            SAST_STATE="PASS"
+          else
+            SAST_STATE="FAIL"
+          fi
+
+          OVERALL_DECISION="PASS"
+          for STATE in "$SECRET_STATE" "$SCA_STATE" "$EXCEPTIONS_STATE" "$ENFORCER_STATE" "$TESTS_STATE" "$SBOM_STATE"; do
+            if [ "$STATE" = "FAIL" ] || [ "$STATE" = "BLOCKED" ]; then
+              OVERALL_DECISION="FAIL"
+            fi
+          done
+          if [ "$CONTAINER_STATE" = "FAIL" ]; then
+            OVERALL_DECISION="FAIL"
+          fi
+          if [ "$SAST_STATE" = "FAIL" ]; then
+            OVERALL_DECISION="FAIL"
+          elif [ "$SAST_STATE" = "BLOCKED" ] && [ "$IS_FORK_PR" != "true" ]; then
+            OVERALL_DECISION="FAIL"
+          fi
+
+          {
+            echo "## Enterprise 5-State Security Release Gate"
+            echo ""
+            echo "Supported Gate States: \`PASS\` | \`FAIL\` | \`BLOCKED\` | \`NOT CONFIGURED\` | \`EXCEPTION APPROVED\`"
+            echo ""
+            echo "| Security Gate Control | 5-State Outcome | Evidence / Notes |"
+            echo "| :--- | :--- | :--- |"
+            echo "| 1. Secret & Credential Scan (Gitleaks) | \`${SECRET_STATE}\` | Working tree & commit diff scan (isolated credentials) |"
+            echo "| 2. SAST Static Analysis (CodeQL Java) | \`${SAST_STATE}\` | Fork PR write-token isolation enforced |"
+            echo "| 3. SCA Dependency Vulnerability Scan (Trivy) | \`${SCA_STATE}\` | CRITICAL/HIGH CVEs gated against Maven Central POM |"
+            echo "| 4. Controlled Exception Ledger | \`${EXCEPTIONS_STATE}\` | \`.security/approved-exceptions.json\` schema & expiry check |"
+            echo "| 5. Container Security Scan (Trivy Config) | \`${CONTAINER_STATE}\` | Marks \`NOT CONFIGURED\` when no \`Dockerfile\` is present |"
+            echo "| 6. Maven Supply-Chain Enforcer | \`${ENFORCER_STATE}\` | Java 17+, Maven 3.9+, HTTPS Central, zero SNAPSHOTs, upper bounds |"
+            echo "| 7. Automated Security Regression Suite | \`${TESTS_STATE}\` | Full penetration & wave verification JUnit 5 suite |"
+            echo "| 8. CycloneDX 1.6 SBOM & SHA-256 Integrity | \`${SBOM_STATE}\` | JAR SHA-256: \`${JAR_SHA256}\` / SBOM SHA-256: \`${SBOM_SHA256}\` |"
+            echo ""
+            echo "### Overall Release Gate Decision: **\`${OVERALL_DECISION}\`**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$OVERALL_DECISION" != "PASS" ]; then
+            echo "Production Security Release Gate FAILED (decision=${OVERALL_DECISION})." >&2
+            exit 1
+          fi
