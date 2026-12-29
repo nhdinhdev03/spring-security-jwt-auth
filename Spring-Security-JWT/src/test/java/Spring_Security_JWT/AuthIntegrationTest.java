@@ -26,7 +26,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import Spring_Security_JWT.auth.payload.response.TokenStore;
 import Spring_Security_JWT.auth.repository.RefreshTokenRepository;
+import Spring_Security_JWT.auth.security.RateLimitService;
 import Spring_Security_JWT.modules.account.AccountDAO;
 import Spring_Security_JWT.modules.verification.VerificationsDAO;
 
@@ -50,11 +52,19 @@ class AuthIntegrationTest {
     @Autowired
     private AccountDAO accountDAO;
 
+    @Autowired
+    private RateLimitService rateLimitService;
+
+    @Autowired
+    private TokenStore tokenStore;
+
     @BeforeEach
     void cleanDatabase() {
         verificationsDAO.deleteAll();
         refreshTokenRepository.deleteAll();
         accountDAO.deleteAll();
+        rateLimitService.resetAll();
+        tokenStore.resetAll();
     }
 
     @Test
@@ -173,14 +183,15 @@ class AuthIntegrationTest {
         accessToken = reSigninJson.get("token").asText();
         refreshToken = reSigninJson.get("refreshToken").asText();
 
-        // 8. Refresh token issues a fresh accessToken
+        // 8. Refresh token issues a fresh accessToken and rotates the refreshToken
         mockMvc.perform(post("/api/auth/refreshtoken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                         "refreshToken", refreshToken))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken", notNullValue()))
-                .andExpect(jsonPath("$.refreshToken").value(refreshToken));
+                .andExpect(jsonPath("$.refreshToken", notNullValue()))
+                .andExpect(jsonPath("$.refreshToken", not(refreshToken)));
 
         // 9. Forgot password -> reset password requires email, works with email, and cannot reuse OTP
         MvcResult forgotRes = mockMvc.perform(put("/api/auth/forgot-password")
