@@ -1,5 +1,6 @@
 package Spring_Security_JWT.modules.account;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -85,6 +86,14 @@ public class Account {
 
     @Column(nullable = false)
     private int points = 0;
+
+    @JsonIgnore
+    @Column(name = "otp_request_count", nullable = false)
+    private int otpRequestCount = 0;
+
+    @JsonIgnore
+    @Column(name = "otp_window_start")
+    private LocalDateTime otpWindowStart;
 
     @OneToMany(mappedBy = "account", fetch = FetchType.LAZY)
     @JsonIgnore

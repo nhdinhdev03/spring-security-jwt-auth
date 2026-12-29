@@ -1,18 +1,29 @@
 package Spring_Security_JWT.auth.payload.response;
 
+import java.time.Duration;
 import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+
+import Spring_Security_JWT.auth.security.services.RefreshTokenService;
 
 @Component
 public class TokenStore {
 
     private static final int MAX_ENTRIES = 50_000;
+    private static final String REDIS_REVOKED_TOKEN_PREFIX = "auth:rev:tok:";
+    private static final String REDIS_REVOKED_JTI_PREFIX = "auth:rev:jti:";
+    private static final String REDIS_USER_GEN_PREFIX = "auth:rev:ug:";
+
+    @Autowired(required = false)
+    private StringRedisTemplate redisTemplate;
 
     @Value("${app.jwt.expiration-ms:${bezkoder.app.jwtExpirationMs:900000}}")
     private long jwtExpirationMs;
@@ -40,28 +51,53 @@ public class TokenStore {
     }
 
     public void revokeToken(String token, Date expiry) {
-        pruneIfNeeded();
         if (!StringUtils.hasText(token)) {
             return;
         }
         Date effectiveExpiry = expiry != null ? expiry : new Date(System.currentTimeMillis() + jwtExpirationMs);
+        if (redisTemplate != null) {
+            long ttlMs = remainingTtlMs(effectiveExpiry);
+            if (ttlMs > 0L) {
+                // Store SHA-256 digest only so raw JWTs never sit in Redis.
+                redisTemplate.opsForValue().set(
+                        REDIS_REVOKED_TOKEN_PREFIX + RefreshTokenService.hashToken(token),
+                        "1",
+                        Duration.ofMillis(ttlMs));
+            }
+            return;
+        }
+        pruneIfNeeded();
         revokedTokens.put(token, effectiveExpiry);
         expiryMap.remove(token);
         tokenMap.entrySet().removeIf(entry -> token.equals(entry.getValue()));
     }
 
     public void revokeJti(String jti, Date expiry) {
-        pruneIfNeeded();
         if (!StringUtils.hasText(jti)) {
             return;
         }
         Date effectiveExpiry = expiry != null ? expiry : new Date(System.currentTimeMillis() + jwtExpirationMs);
+        if (redisTemplate != null) {
+            long ttlMs = remainingTtlMs(effectiveExpiry);
+            if (ttlMs > 0L) {
+                redisTemplate.opsForValue().set(REDIS_REVOKED_JTI_PREFIX + jti, "1", Duration.ofMillis(ttlMs));
+            }
+            return;
+        }
+        pruneIfNeeded();
         revokedJtis.put(jti, effectiveExpiry);
     }
 
     public long getUserTokenGeneration(String userId) {
         if (!StringUtils.hasText(userId)) {
             return 0L;
+        }
+        if (redisTemplate != null) {
+            String raw = redisTemplate.opsForValue().get(REDIS_USER_GEN_PREFIX + userId);
+            if (!StringUtils.hasText(raw)) {
+                return 0L;
+            }
+            return Long.parseLong(raw.trim());
         }
         AtomicLong gen = userTokenGenerations.get(userId);
         return gen != null ? gen.get() : 0L;
@@ -70,6 +106,10 @@ public class TokenStore {
     public long revokeAllUserTokens(String userId) {
         if (!StringUtils.hasText(userId)) {
             return 0L;
+        }
+        if (redisTemplate != null) {
+            Long next = redisTemplate.opsForValue().increment(REDIS_USER_GEN_PREFIX + userId);
+            return next != null ? next : 0L;
         }
         String activeToken = tokenMap.remove(userId);
         if (activeToken != null) {
@@ -83,8 +123,14 @@ public class TokenStore {
         if (isTokenRevoked(rawToken)) {
             return true;
         }
-        if (StringUtils.hasText(jti) && isActiveEntry(revokedJtis, jti)) {
-            return true;
+        if (StringUtils.hasText(jti)) {
+            if (redisTemplate != null) {
+                if (Boolean.TRUE.equals(redisTemplate.hasKey(REDIS_REVOKED_JTI_PREFIX + jti))) {
+                    return true;
+                }
+            } else if (isActiveEntry(revokedJtis, jti)) {
+                return true;
+            }
         }
         long currentGen = getUserTokenGeneration(userId);
         if (tokenGeneration == null) {
@@ -97,7 +143,19 @@ public class TokenStore {
         if (!StringUtils.hasText(token)) {
             return true;
         }
+        if (redisTemplate != null) {
+            return Boolean.TRUE.equals(redisTemplate.hasKey(
+                    REDIS_REVOKED_TOKEN_PREFIX + RefreshTokenService.hashToken(token)));
+        }
         return isActiveEntry(revokedTokens, token);
+    }
+
+    private long remainingTtlMs(Date expiry) {
+        return Math.max(0L, expiry.getTime() - System.currentTimeMillis());
+    }
+
+    void setRedisTemplateForTesting(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
     }
 
     public boolean isTokenValid(String token) {

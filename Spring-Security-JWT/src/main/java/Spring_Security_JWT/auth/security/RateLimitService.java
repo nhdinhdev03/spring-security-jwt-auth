@@ -1,9 +1,14 @@
 package Spring_Security_JWT.auth.security;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -14,6 +19,28 @@ public class RateLimitService {
 
     private static final int MAX_BUCKETS = 20_000;
     private static final long ONE_MINUTE_MS = 60_000L;
+    private static final String REDIS_RATE_PREFIX = "auth:rl:ip:";
+    private static final String REDIS_FAIL_PREFIX = "auth:rl:fail:";
+    private static final String REDIS_LOCK_PREFIX = "auth:rl:lock:";
+
+    // Atomic fixed-window counter: returns {count, remainingTtlMs}.
+    private static final DefaultRedisScript<List> RATE_LIMIT_LUA = new DefaultRedisScript<>(
+            "local c = redis.call('INCR', KEYS[1]) "
+                    + "if c == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end "
+                    + "local ttl = redis.call('PTTL', KEYS[1]) "
+                    + "return {c, ttl}",
+            List.class);
+
+    // Atomic login-failure counter + temporary lockout key.
+    private static final DefaultRedisScript<Long> LOGIN_FAILURE_LUA = new DefaultRedisScript<>(
+            "local c = redis.call('INCR', KEYS[1]) "
+                    + "if c == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end "
+                    + "if c >= tonumber(ARGV[2]) then redis.call('SET', KEYS[2], '1', 'PX', ARGV[1]) end "
+                    + "return c",
+            Long.class);
+
+    @Autowired(required = false)
+    private StringRedisTemplate redisTemplate;
 
     public record RateLimitDecision(boolean allowed, long retryAfterSeconds) {
     }
@@ -58,6 +85,21 @@ public class RateLimitService {
         evictIfOversized(ipBuckets, ONE_MINUTE_MS);
         int limit = otpEndpoint ? otpRequestsPerMinute : authRequestsPerMinute;
         String key = (StringUtils.hasText(clientIp) ? clientIp : "unknown") + "|" + endpointKey;
+        if (redisTemplate != null) {
+            @SuppressWarnings("unchecked")
+            List<Object> res = redisTemplate.execute(
+                    RATE_LIMIT_LUA,
+                    List.of(REDIS_RATE_PREFIX + key),
+                    Long.toString(ONE_MINUTE_MS));
+            if (res != null && res.size() >= 2) {
+                long count = ((Number) res.get(0)).longValue();
+                long ttlMs = Math.max(0L, ((Number) res.get(1)).longValue());
+                if (count > limit) {
+                    return new RateLimitDecision(false, Math.max(1L, (ttlMs + 999L) / 1000L));
+                }
+                return new RateLimitDecision(true, 0L);
+            }
+        }
         long now = System.currentTimeMillis();
 
         WindowState state = ipBuckets.computeIfAbsent(key, k -> new WindowState(now));
@@ -81,6 +123,15 @@ public class RateLimitService {
             return new RateLimitDecision(true, 0L);
         }
         String key = normalizeKey(identifier);
+        if (redisTemplate != null) {
+            String lockKey = REDIS_LOCK_PREFIX + key;
+            if (Boolean.TRUE.equals(redisTemplate.hasKey(lockKey))) {
+                Long ttlMs = redisTemplate.getExpire(lockKey, TimeUnit.MILLISECONDS);
+                long retrySec = ttlMs != null && ttlMs > 0L ? Math.max(1L, (ttlMs + 999L) / 1000L) : lockoutMinutes * 60L;
+                return new RateLimitDecision(false, retrySec);
+            }
+            return new RateLimitDecision(true, 0L);
+        }
         WindowState state = loginFailureBuckets.get(key);
         if (state == null) {
             return new RateLimitDecision(true, 0L);
@@ -100,8 +151,16 @@ public class RateLimitService {
             return;
         }
         long lockoutWindowMs = lockoutMinutes * ONE_MINUTE_MS;
-        evictIfOversized(loginFailureBuckets, lockoutWindowMs);
         String key = normalizeKey(identifier);
+        if (redisTemplate != null) {
+            redisTemplate.execute(
+                    LOGIN_FAILURE_LUA,
+                    List.of(REDIS_FAIL_PREFIX + key, REDIS_LOCK_PREFIX + key),
+                    Long.toString(lockoutWindowMs),
+                    Integer.toString(loginMaxAttempts));
+            return;
+        }
+        evictIfOversized(loginFailureBuckets, lockoutWindowMs);
         long now = System.currentTimeMillis();
 
         WindowState state = loginFailureBuckets.computeIfAbsent(key, k -> new WindowState(now));
@@ -120,8 +179,17 @@ public class RateLimitService {
 
     public void clearLoginFailures(String identifier) {
         if (StringUtils.hasText(identifier)) {
-            loginFailureBuckets.remove(normalizeKey(identifier));
+            String key = normalizeKey(identifier);
+            if (redisTemplate != null) {
+                redisTemplate.delete(List.of(REDIS_FAIL_PREFIX + key, REDIS_LOCK_PREFIX + key));
+                return;
+            }
+            loginFailureBuckets.remove(key);
         }
+    }
+
+    void setRedisTemplateForTesting(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
     }
 
     public String resolveClientIp(HttpServletRequest request) {

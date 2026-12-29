@@ -1,6 +1,10 @@
 package Spring_Security_JWT.auth.security;
 
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
@@ -43,7 +47,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String path = resolveNormalizedPath(request);
+        String path;
+        try {
+            path = decodeAndNormalizePath(request);
+        } catch (IllegalArgumentException ex) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setHeader("Cache-Control", "no-store");
+            objectMapper.writeValue(response.getOutputStream(),
+                    new MessageResponse("Malformed request path."));
+            return;
+        }
         boolean isOtpPath = OTP_PATHS.contains(path);
         boolean isAuthPath = isOtpPath || AUTH_LIMITED_PATHS.contains(path);
 
@@ -65,18 +79,61 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private String resolveNormalizedPath(HttpServletRequest request) {
+    static String decodeAndNormalizePath(HttpServletRequest request) {
         String uri = request.getRequestURI();
         if (!StringUtils.hasText(uri)) {
             uri = request.getServletPath();
         }
+        if (!StringUtils.hasText(uri)) {
+            return "";
+        }
+        String decoded = decodeRepeatedly(uri);
+        if (decoded.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("Null byte in path");
+        }
         String contextPath = request.getContextPath();
-        if (StringUtils.hasText(contextPath) && uri != null && uri.startsWith(contextPath)) {
-            uri = uri.substring(contextPath.length());
+        if (StringUtils.hasText(contextPath)) {
+            String normalizedCtx = canonicalizeSegments(decodeRepeatedly(contextPath));
+            if (StringUtils.hasText(normalizedCtx) && !"/".equals(normalizedCtx)) {
+                String normalizedFull = canonicalizeSegments(decoded);
+                if (normalizedFull.startsWith(normalizedCtx + "/") || normalizedFull.equals(normalizedCtx)) {
+                    decoded = normalizedFull.substring(normalizedCtx.length());
+                }
+            }
         }
-        if (uri != null && uri.length() > 1 && uri.endsWith("/")) {
-            uri = uri.substring(0, uri.length() - 1);
+        return canonicalizeSegments(decoded);
+    }
+
+    private static String decodeRepeatedly(String raw) {
+        String current = raw;
+        for (int i = 0; i < 3; i++) {
+            String safePlus = current.replace("+", "%2B");
+            String next = URLDecoder.decode(safePlus, StandardCharsets.UTF_8);
+            if (next.equals(current)) {
+                return current;
+            }
+            current = next;
         }
-        return uri != null ? uri : "";
+        return current;
+    }
+
+    private static String canonicalizeSegments(String rawPath) {
+        String unified = rawPath.replace('\\', '/');
+        Deque<String> stack = new ArrayDeque<>();
+        for (String part : unified.split("/")) {
+            int semi = part.indexOf(';');
+            String clean = semi >= 0 ? part.substring(0, semi) : part;
+            if (clean.isEmpty() || ".".equals(clean)) {
+                continue;
+            }
+            if ("..".equals(clean)) {
+                if (!stack.isEmpty()) {
+                    stack.removeLast();
+                }
+                continue;
+            }
+            stack.addLast(clean);
+        }
+        return stack.isEmpty() ? "/" : "/" + String.join("/", stack);
     }
 }

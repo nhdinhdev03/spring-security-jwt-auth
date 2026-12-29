@@ -121,6 +121,24 @@ public class RefreshTokenService {
         return refreshTokenRepository.deleteAllByAccountId(userId);
     }
 
+    @Transactional
+    public Optional<String> revokeByRawToken(String rawToken) {
+        if (!StringUtils.hasText(rawToken)) {
+            return Optional.empty();
+        }
+        Optional<RefreshToken> found = refreshTokenRepository.findByToken(hashToken(rawToken.trim()));
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Account account = found.get().getAccount();
+        if (account == null) {
+            return Optional.empty();
+        }
+        refreshTokenRepository.revokeAllActiveByAccountId(account.getId());
+        tokenStore.revokeAllUserTokens(account.getId());
+        return Optional.of(account.getId());
+    }
+
     private RefreshToken issueHashedToken(Account account, String familyId) {
         String raw = generateRawToken();
         RefreshToken next = new RefreshToken();

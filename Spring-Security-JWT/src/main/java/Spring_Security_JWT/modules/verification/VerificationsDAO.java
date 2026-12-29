@@ -21,4 +21,21 @@ public interface VerificationsDAO extends JpaRepository<Verifications, Long> {
     @Modifying
     @Query("DELETE FROM Verifications v WHERE v.expiresAt < :now")
     int deleteExpiredSince(@Param("now") LocalDateTime now);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Verifications v SET v.attemptCount = v.attemptCount + 1, "
+            + "v.active = CASE WHEN v.attemptCount + 1 >= :maxAttempts THEN false ELSE v.active END "
+            + "WHERE v.id = :id AND v.active = true AND v.attemptCount < :maxAttempts")
+    int incrementAttemptCountAtomically(@Param("id") Long id, @Param("maxAttempts") int maxAttempts);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Verifications v SET v.active = false WHERE v.id = :id AND v.active = true")
+    int consumeIfActive(@Param("id") Long id);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Verifications v SET v.active = false "
+            + "WHERE v.account.id = :accountId AND v.purpose = :purpose AND v.active = true")
+    int deactivateActiveByAccountAndPurpose(
+            @Param("accountId") String accountId,
+            @Param("purpose") String purpose);
 }
