@@ -1,0 +1,32 @@
+# Repository Security Gate Configuration (security-engineering v2.0)
+schema_version: "2.0"
+
+project:
+  name: "spring-security-jwt-auth"
+  criticality: "high"
+
+policy:
+  fail_closed: true
+  redact_secrets: true
+  strict_tools: false
+  severity_threshold: "HIGH"
+
+layers:
+  backend: "required"
+  frontend: "auto"
+  database: "required"
+  authentication: "required"
+  docker: "auto"
+  ci_cd: "required"
+
+scan:
+  ignore_paths:
+    - ".git"
+    - "node_modules"
+    - "target"
+    - "build"
+    - "dist"
+    - "skills"
+    - "security-reports"
+
+exclusions: []

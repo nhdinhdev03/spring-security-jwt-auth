@@ -1,0 +1,70 @@
+# security-engineering v2.0.0 - shared detection rules (single source of truth for the .ps1 and .sh scripts)
+#
+# One rule per line, fields separated by '~' (a tilde never appears inside a pattern):
+#   kind ~ id ~ severity ~ flags ~ path-regex ~ layer ~ line-regex ~ ignore-line-regex ~ description
+#
+#   kind      secret (secret-scan) | static (static-analysis) | dep (dependency-audit)
+#   id        stable Finding ID  <STACK>-<CATEGORY>-<NNN>
+#   severity  CRITICAL | HIGH | MEDIUM | LOW
+#   flags     i = case-insensitive line match, - = case-sensitive
+#   path-regex  extended regex applied to the repo-relative path (forward slashes)
+#   layer     any | java | node | frontend | database | docker | ci_cd  (rule runs only if that layer is CONFIGURED)
+#   line-regex  POSIX-ERE-compatible regex (also valid .NET) applied to every line of the matching files
+#   ignore-line-regex  '-' = none; otherwise lines matching it are skipped
+#   description  static text only: matched values are NEVER printed (always <REDACTED>)
+#
+# ---------------------------------------------------------------- secrets
+secret~GEN-SEC-001~CRITICAL~-~.~any~AKIA[0-9A-Z]{16}~-~AWS access key id literal
+secret~GEN-SEC-002~CRITICAL~-~.~any~-----BEGIN ([A-Z]+ )?PRIVATE KEY-----~-~Private key material committed
+secret~GEN-SEC-003~CRITICAL~-~.~any~gh[pousr]_[A-Za-z0-9]{30,}~-~GitHub token literal
+secret~GEN-SEC-004~CRITICAL~-~.~any~xox[baprs]-[A-Za-z0-9-]{10,}~-~Slack token literal
+secret~GEN-SEC-005~CRITICAL~i~\.(java|kt|groovy|js|mjs|cjs|ts|tsx|jsx|py|rb|go|cs|php|sh|ps1|xml|json|html|htm)$~any~(secret|password|passwd|apikey|api_key|api-key|access_token|auth_token|private_key|client_secret)[A-Za-z0-9_.-]* *[:=] *["'][^"' ${}]{8,}["']~(PURPOSE|EVENT|ERROR|MESSAGE|CLAIM|HEADER|PARAM|FIELD|TYPE|ACTION|SCOPE|LABEL|REASON)_[A-Z0-9_]* *= *["'][A-Z0-9_:-]+["']~Hardcoded credential assigned to a string literal
+secret~GEN-SEC-006~CRITICAL~i~\.(java|kt|groovy|js|mjs|cjs|ts|tsx|jsx|py|rb|go|cs|php)$~any~(secret|password|token|api_?key|private_?key)[A-Za-z_]* *(\|\||\?\?) *["'][^"']{6,}["']~-~Hardcoded fallback literal for a credential
+secret~GEN-SEC-007~CRITICAL~i~\.(properties|env|ya?ml|ini|conf|toml)$|(^|/)\.env[^/]*$~any~^ *[A-Za-z0-9_.-]*(secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|auth[_-]?token)[A-Za-z0-9_.-]* *[:=] *["']?[A-Za-z0-9/+!@%&*.][^ #"']{5,}~[:=] *["']?(inherit|required|true|false|null|none|disabled|enabled)([^A-Za-z]|$)~Hardcoded credential value in a configuration file
+secret~GEN-SEC-008~CRITICAL~-~.~any~eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}~-~Hardcoded JWT literal
+#
+# ---------------------------------------------------------------- static analysis: Java / Spring
+static~JAVA-INJ-001~HIGH~-~\.java$~java~(createQuery|createNativeQuery|executeQuery|executeUpdate|prepareStatement|queryForObject|queryForList) *\([^)]*\+~-~String-concatenated SQL/JPQL query (injection risk)
+static~JAVA-CFG-001~HIGH~-~\.java$~java~allowed(Origin|OriginPattern)s? *\(.*"\*"~-~Wildcard CORS origin allow-list
+static~JAVA-CFG-002~HIGH~i~\.(properties|ya?ml)$~java~include-stacktrace *[:=] *(always|on_param)~-~Stack traces exposed to clients
+static~JAVA-CFG-003~HIGH~i~\.(properties|ya?ml)$~java~management\.endpoints\.web\.exposure\.include *[:=] *\*~-~All Actuator endpoints exposed
+static~JAVA-CFG-004~MEDIUM~i~\.(properties|ya?ml)$~java~h2\.console\.enabled *[:=] *true~-~H2 web console enabled
+static~JAVA-AUTH-001~HIGH~-~\.java$~java~(Signature)?Algorithm\.NONE~-~JWT algorithm none referenced
+#
+# ---------------------------------------------------------------- static analysis: Node.js
+static~NODE-INJ-001~HIGH~-~\.(js|mjs|cjs|ts)$~any~(^|[^A-Za-z0-9_.])eval *\(|new Function *\(~-~Dynamic code evaluation (eval / new Function)
+static~NODE-INJ-002~HIGH~-~\.(js|mjs|cjs|ts)$~any~exec(Sync)? *\( *[`"'][^`"']*(\$\{|["'] *\+)~-~Shell command built from dynamic input
+static~NODE-INJ-003~HIGH~-~\.(js|mjs|cjs|ts)$~any~(query|execute|raw) *\( *`[^`]*\$\{~-~Template-literal SQL (injection risk)
+static~NODE-INJ-004~HIGH~i~\.(js|mjs|cjs|ts)$~any~(query|execute|raw) *\( *["'](select|insert|update|delete)[^"']*["'] *\+~-~Concatenated SQL string (injection risk)
+static~NODE-AUTH-001~HIGH~i~\.(js|mjs|cjs|ts)$~any~algorithms? *: *\[? *["']none["']~-~JWT verification allows alg none
+static~NODE-CFG-001~MEDIUM~-~\.(js|mjs|cjs|ts)$~any~origin *: *["']\*["']~-~Wildcard CORS origin
+static~NODE-CFG-002~HIGH~-~\.(js|mjs|cjs|ts)$~any~rejectUnauthorized *: *false~-~TLS certificate validation disabled
+#
+# ---------------------------------------------------------------- static analysis: React / browser
+static~REACT-INJ-001~HIGH~-~\.(jsx|tsx|js|ts)$~frontend~dangerouslySetInnerHTML~-~Raw HTML sink (dangerouslySetInnerHTML)
+static~REACT-INJ-002~MEDIUM~-~\.(html?|jsx|tsx|js|ts)$~frontend~\.innerHTML *=|\.outerHTML *=|insertAdjacentHTML *\(|document\.write *\(~innerHTML *= *(""\|'')~DOM HTML sink: verify the data is escaped or use textContent
+static~REACT-AUTH-001~MEDIUM~i~\.(html?|jsx|tsx|js|ts)$~frontend~(local|session)Storage\.setItem *\( *["'][^"']*(token|jwt|secret)~-~Token persisted in Web Storage
+static~REACT-SEC-001~CRITICAL~i~\.(jsx|tsx|js|ts)$|(^|/)\.env[^/]*$~frontend~(REACT_APP|VITE|NEXT_PUBLIC)_[A-Z0-9_]*(SECRET|PRIVATE|PASSWORD)[A-Z0-9_]* *[:=]~-~Secret exposed through a public bundle environment variable
+#
+# ---------------------------------------------------------------- static analysis: database
+static~DB-CFG-001~HIGH~i~\.sql$~database~(GRANT +ALL|db_owner|sysadmin|SUPERUSER|xp_cmdshell)~^ *--|DENY|REVOKE|NOSUPERUSER|NOT +|DROP +MEMBER|IS_SRVROLEMEMBER|IS_ROLEMEMBER~Excessive database privilege grant
+static~DB-CFG-002~HIGH~i~\.(properties|ya?ml|env|conf|toml)$|(^|/)\.env[^/]*$~database~sslmode=(disable|allow|prefer)|encrypt=false|trustServerCertificate=true~-~Database TLS disabled or certificate validation bypassed
+static~DB-INJ-001~HIGH~i~\.sql$~database~EXEC(UTE)? *\( *'[^']*' *\+~-~Dynamic SQL built by concatenation
+#
+# ---------------------------------------------------------------- static analysis: Docker
+static~DOCKER-SEC-001~CRITICAL~i~(^|/)(Dockerfile[^/]*|Containerfile[^/]*)$~docker~^ *(ENV|ARG) +[A-Za-z0-9_]*(SECRET|PASSWORD|TOKEN|API_?KEY)[A-Za-z0-9_]*[= ]+[A-Za-z0-9"'][^ ]*~-~Secret baked into an image via ENV/ARG
+static~DOCKER-DEP-001~MEDIUM~i~(^|/)(Dockerfile[^/]*|Containerfile[^/]*)$~docker~^ *FROM +[^ ]+:latest~-~Mutable :latest base image tag
+static~DOCKER-CFG-002~HIGH~i~(^|/)(docker-)?compose[^/]*\.ya?ml$~docker~privileged: *true|network_mode: *["']?host|/var/run/docker\.sock~-~Privileged container, host network or docker socket mount
+static~DOCKER-CFG-003~HIGH~i~(^|/)(Dockerfile[^/]*|Containerfile[^/]*)$~docker~^ *USER +(root|0)([^A-Za-z0-9_-]|$)~-~Container explicitly runs as root
+#
+# ---------------------------------------------------------------- static analysis: GitHub Actions
+static~GHA-DEP-001~HIGH~-~(^|/)\.github/workflows/[^/]+\.ya?ml$~ci_cd~^[ -]*uses: *[^ ]+@~@[0-9a-fA-F]{40}([^0-9a-fA-F]|$)|uses: *docker://~Action not pinned to a full 40-character commit SHA
+static~GHA-INJ-001~HIGH~-~(^|/)\.github/workflows/[^/]+\.ya?ml$~ci_cd~\$\{\{ *github\.(event\.[A-Za-z0-9_.]*\.(title|body|ref|label|message|email|page_name)|head_ref) *\}\}~^ *[A-Za-z_][A-Za-z0-9_]*: *\$\{\{~Untrusted event data interpolated into a workflow script
+static~GHA-CFG-003~HIGH~-~(^|/)\.github/workflows/[^/]+\.ya?ml$~ci_cd~permissions: *write-all~-~Workflow grants write-all token permissions
+static~GHA-SEC-001~MEDIUM~-~(^|/)\.github/workflows/[^/]+\.ya?ml$~ci_cd~pull_request_target~-~pull_request_target trigger (review for untrusted checkout)
+#
+# ---------------------------------------------------------------- dependency manifests
+dep~JAVA-DEP-001~HIGH~-~(^|/)pom\.xml$~any~<url>http://~<url>http://(maven|www)\.apache\.org|<url>http://localhost~Plaintext HTTP Maven repository or URL
+dep~JAVA-DEP-002~HIGH~-~(^|/)build\.gradle(\.kts)?$~any~http://|allowInsecureProtocol *= *true~^ *//|localhost~Plaintext HTTP Gradle repository
+dep~NODE-DEP-001~MEDIUM~-~(^|/)package\.json$~any~": *"(\*|latest)"~-~Unpinned wildcard / latest dependency version
+dep~NODE-DEP-003~HIGH~i~(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|\.npmrc)$~any~registry *[=:] *http://|resolved"?:? *"?http://~-~Plaintext HTTP package registry

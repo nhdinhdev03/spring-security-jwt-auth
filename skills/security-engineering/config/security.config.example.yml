@@ -1,0 +1,49 @@
+# Security Engineering Framework Configuration (v2.0)
+# Copy to repository root as `security.config.yml` and customize as needed.
+# Defaults are strictly fail-closed.
+
+schema_version: "2.0"
+
+project:
+  name: "example-service"
+  criticality: "high" # low | medium | high | mission-critical
+
+policy:
+  fail_closed: true
+  redact_secrets: true
+  strict_tools: false
+  severity_threshold: "HIGH" # CRITICAL | HIGH | MEDIUM | LOW
+
+layers:
+  # Set to "auto" to mark absent layers cleanly as NOT_CONFIGURED,
+  # or "required" to fail the gate if an expected layer is missing.
+  backend: "auto"
+  frontend: "auto"
+  database: "auto"
+  authentication: "auto"
+  docker: "auto"
+  ci_cd: "auto"
+
+scan:
+  ignore_paths:
+    - ".git"
+    - "node_modules"
+    - "target"
+    - "build"
+    - "dist"
+    - "coverage"
+    - "skills"
+    - "security-reports"
+
+# Governance Exclusions Ledger:
+# Every item under `exclusions:` MUST provide non-empty `id`, `target`, `reason`,
+# `approved_by`, and `expires_at` (YYYY-MM-DD). Any missing or empty `reason`
+# triggers an immediate CI exit code 2 (CONFIG/USAGE_ERROR).
+exclusions: []
+# Example of a valid governed exclusion:
+# exclusions:
+#   - id: "REACT-INJ-001"
+#     target: "src/ui/RichPreview.tsx"
+#     reason: "Sanitized upstream via DOMPurify strict profile and covered by XSS regression test"
+#     approved_by: "security-architecture"
+#     expires_at: "2027-12-31"
